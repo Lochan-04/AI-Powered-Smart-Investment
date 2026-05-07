@@ -1,0 +1,170 @@
+# PythonAnywhere Deployment Guide for Stock Market Dashboard
+
+## Prerequisites
+- PythonAnywhere account (free tier works)
+- Git or file upload access
+
+## Step 1: Upload Files to PythonAnywhere
+
+Option A: Using Git (Recommended)
+1. Create a new Git repository for your project
+2. Push your code to GitHub/GitLab
+3. On PythonAnywhere, go to "Consoles" -> "Bash"
+4. Clone your repository: `git clone https://github.com/yourusername/yourrepo.git`
+5. Navigate to the project folder: `cd yourrepo/stock_market`
+
+Option B: Manual Upload
+1. Go to PythonAnywhere "Files" tab
+2. Upload all files from your local `stock_market` folder
+3. Ensure the structure is:
+   - stock_market/
+     - app.py
+     - models.py
+     - requirements.txt
+     - routes/
+     - templates/
+     - lstm_model.h5
+
+## Step 2: Create Virtual Environment
+
+1. Go to "Web" tab in PythonAnywhere
+2. Click "Add a new web app"
+3. Choose "Manual Configuration" (NOT Flask)
+4. Select Python version (3.10 or higher recommended)
+5. After creation, go to the web app's "Virtualenv" section
+6. Enter path: `/home/yourusername/yourproject/.venv`
+7. Click "Create virtual environment"
+
+## Step 3: Install Dependencies
+
+1. Open a Bash console on PythonAnywhere
+2. Navigate to your project: `cd /home/yourusername/yourproject/stock_market`
+3. Activate virtual environment: `source /home/yourusername/yourproject/.venv/bin/activate`
+4. Install requirements: `pip install -r requirements.txt`
+
+Note: TensorFlow installation may take 10-15 minutes. Be patient.
+
+## Step 4: Configure WSGI File
+
+1. Go to your web app's "WSGI configuration file" link
+2. Replace the entire content with:
+
+```python
+import sys
+import os
+
+# Add project directory to Python path
+project_home = '/home/yourusername/yourproject/stock_market'
+if project_home not in sys.path:
+    sys.path.append(project_home)
+
+# Activate virtual environment
+activate_this = '/home/yourusername/yourproject/.venv/bin/activate_this.py'
+with open(activate_this) as f:
+    exec(f.read(), {'__file__': activate_this})
+
+# Import Flask app
+from app import app as application
+```
+
+3. Replace `yourusername` and `yourproject` with your actual PythonAnywhere username and project folder name
+
+## Step 5: Set Environment Variables
+
+1. Go to your web app's "Variables" section
+2. Add the following variables:
+   - `SECRET_KEY`: Generate a random secret key (e.g., using: `python -c "import secrets; print(secrets.token_hex(32))"`)
+   - `DATABASE_URL`: `sqlite:////home/yourusername/yourproject/stock_market/smartinvest.db`
+   - `FLASK_ENV`: `production`
+
+## Step 6: Initialize Database
+
+1. Open a Bash console
+2. Navigate to project: `cd /home/yourusername/yourproject/stock_market`
+3. Activate virtual environment: `source /home/yourusername/yourproject/.venv/bin/activate`
+4. Run Python to create database tables:
+   ```python
+   python
+   >>> from app import app, db
+   >>> with app.app_context():
+   ...     db.create_all()
+   ...     print("Database created successfully!")
+   >>> exit()
+   ```
+
+## Step 7: Configure Worker
+
+1. Go to your web app's "Worker" section
+2. Set worker type to: `gunicorn`
+3. Set worker command to:
+   ```
+   gunicorn app:app
+   ```
+4. Number of workers: 1 (for free tier)
+5. Reload timeout: 300 seconds
+
+## Step 8: Start the Web App
+
+1. Go to your web app's "Web" tab
+2. Click the green "Reload" button
+3. Wait for the worker to start (may take 1-2 minutes)
+4. Click your web app URL to test
+
+## Troubleshooting
+
+### Database Permission Errors
+If you get database permission errors, run:
+```bash
+cd /home/yourusername/yourproject/stock_market
+chmod 644 smartinvest.db
+```
+
+### Import Errors
+If you get import errors, check that:
+- Virtual environment is activated
+- All dependencies are installed: `pip list`
+- Project path is correct in WSGI file
+
+### TensorFlow Issues
+TensorFlow may cause memory issues on free tier. If needed, add to requirements.txt:
+```
+tensorflow>=2.13.0,<2.16.0
+```
+
+### Static Files
+This app uses CDN resources (Chart.js, Tailwind, etc.) so no static file configuration is needed.
+
+## File Structure Checklist
+
+Ensure these files exist in your PythonAnywhere project:
+- stock_market/app.py
+- stock_market/models.py
+- stock_market/requirements.txt
+- stock_market/routes/__init__.py
+- stock_market/routes/auth.py
+- stock_market/routes/main.py
+- stock_market/templates/dashboard.html
+- stock_market/lstm_model.h5
+
+## Security Notes
+
+1. Change the default SECRET_KEY to a strong random value
+2. Do not commit sensitive data to public repositories
+3. Use environment variables for all sensitive configuration
+4. Consider using a production database (PostgreSQL) instead of SQLite for production
+
+## Monitoring
+
+Check your web app logs at:
+- Web tab -> Logs
+- Look for errors in the error log
+- Check worker status in the "Worker" section
+
+## Support
+
+For PythonAnywhere specific issues:
+- https://www.pythonanywhere.com/forums/
+
+For Flask deployment issues:
+- Check Flask documentation
+- Review error logs for specific issues

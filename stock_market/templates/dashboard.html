@@ -1,0 +1,2634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard – SmartInvest</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/luxon@3.3.0/build/global/luxon.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.3.1/dist/chartjs-adapter-luxon.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Force hide the Windsurf debug/overlay tools */
+[id*="windsurf"], [class*="windsurf"], .windsurf-debug-overlay {
+    display: none !important;
+}
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+        * { font-family: 'Inter', sans-serif; box-sizing: border-box; }
+        body { background: linear-gradient(180deg,#f7fbff 0%,#ffffff 45%,#f2f9ff 100%); color:#0f172a; min-height:100vh; }
+
+        #sidebar { background:rgba(255,255,255,0.9); border-right:1px solid rgba(2,132,199,0.12); transition:width 0.3s; backdrop-filter:blur(10px); width:256px; }
+        .nav-item { transition:all 0.2s; }
+        .nav-item:hover,.nav-item.active { background:rgba(14,165,233,0.12); color:#0369a1; }
+        .nav-item.active { border-left:3px solid #0ea5e9; }
+        #topbar { background:rgba(255,255,255,0.9); border-bottom:1px solid rgba(2,132,199,0.12); backdrop-filter:blur(10px); }
+
+        .card { background:rgba(255,255,255,0.92); border:1px solid rgba(2,132,199,0.12); border-radius:18px; box-shadow:0 6px 26px rgba(2,132,199,0.08); }
+        .card-hover { transition:transform 0.2s,box-shadow 0.2s; }
+        .card-hover:hover { transform:translateY(-2px); box-shadow:0 10px 34px rgba(2,132,199,0.14); }
+
+        .tab-bar { border-bottom:1px solid rgba(2,132,199,0.14); overflow-x:auto; white-space:nowrap; scrollbar-width:none; }
+        .tab-bar::-webkit-scrollbar { display:none; }
+        .tab-btn { display:inline-flex; align-items:center; gap:6px; padding:11px 20px; font-size:13px; font-weight:600; color:#64748b; border-bottom:2px solid transparent; transition:all 0.2s; cursor:pointer; white-space:nowrap; background:none; border-top:none; border-left:none; border-right:none; }
+        .tab-btn:hover { color:#0ea5e9; background:rgba(14,165,233,0.05); }
+        .tab-btn.active { color:#0ea5e9; border-bottom-color:#0ea5e9; background:rgba(14,165,233,0.06); }
+
+        .time-btn { padding:4px 12px; border-radius:8px; font-size:12px; font-weight:600; color:#64748b; border:1px solid transparent; transition:all 0.2s; cursor:pointer; background:none; }
+        .time-btn:hover { background:rgba(14,165,233,0.1); color:#0ea5e9; }
+        .time-btn.active { background:#0ea5e9; color:#fff; border-color:#0284c7; }
+
+        .input-dark { background:rgba(255,255,255,0.85); border:1px solid rgba(2,132,199,0.18); color:#0f172a; transition:all 0.3s; }
+        .input-dark:focus { outline:none; border-color:#0ea5e9; box-shadow:0 0 0 3px rgba(14,165,233,0.18); }
+        .input-dark::placeholder { color:rgba(15,23,42,0.45); }
+
+        .ticker-wrap { background:rgba(14,165,233,0.08); border-bottom:1px solid rgba(2,132,199,0.14); }
+        .ticker-strip { animation:scroll 35s linear infinite; white-space:nowrap; }
+        @keyframes scroll { 0%{transform:translateX(0)} 100%{transform:translateX(-50%)} }
+
+        ::-webkit-scrollbar { width:4px; height:4px; }
+        ::-webkit-scrollbar-track { background:transparent; }
+        ::-webkit-scrollbar-thumb { background:rgba(14,165,233,0.4); border-radius:4px; }
+
+        .metric-card { background:#f0f9ff; border:1px solid #bae6fd; border-radius:14px; padding:14px; transition:all 0.15s; }
+        .metric-card:hover { border-color:#7dd3fc; background:#e0f2fe; }
+
+        .peer-row { border-bottom:1px solid rgba(2,132,199,0.1); transition:background 0.15s; }
+        .peer-row:hover { background:rgba(14,165,233,0.05); }
+
+        .progress-track { background:#e2f0fb; border-radius:999px; height:6px; overflow:hidden; }
+        .progress-fill  { background:linear-gradient(90deg,#0ea5e9,#06b6d4); border-radius:999px; height:100%; transition:width 0.6s ease; }
+
+        .forecast-bar { display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid rgba(2,132,199,0.08); }
+
+        #stockStickyHeader { display:none; position:sticky; top:53px; z-index:25; background:rgba(255,255,255,0.97); border-bottom:1px solid rgba(2,132,199,0.14); backdrop-filter:blur(8px); }
+
+        @media(max-width:768px){
+            #sidebar { position:fixed; left:-260px; top:0; height:100vh; z-index:50; }
+            #sidebar.open { left:0; }
+        }
+
+        .tab-panel { display:none; }
+        .tab-panel.active { display:block; }
+
+        .shimmer { background: linear-gradient(90deg,#e2f0fb 25%,#f0f9ff 50%,#e2f0fb 75%); background-size:200% 100%; animation:shimmer 1.4s infinite; border-radius:8px; }
+        @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+        /* ── Currency toggle ── */
+        .currency-btn { padding:4px 10px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid transparent; transition:all 0.2s; }
+        .currency-btn.active { background:#0ea5e9; color:#fff; border-color:#0284c7; }
+        .currency-btn:not(.active) { background:#f0f9ff; color:#64748b; border-color:#bae6fd; }
+        .currency-btn:not(.active):hover { border-color:#7dd3fc; color:#0ea5e9; }
+
+        /* ── BUY / SELL action buttons ── */
+        .btn-buy  { background:linear-gradient(135deg,#059669,#10b981); color:#fff; border:none; border-radius:12px; padding:10px 24px; font-weight:700; font-size:14px; cursor:pointer; transition:opacity 0.2s; }
+        .btn-buy:hover  { opacity:0.88; }
+        .btn-sell { background:linear-gradient(135deg,#dc2626,#ef4444); color:#fff; border:none; border-radius:12px; padding:10px 24px; font-weight:700; font-size:14px; cursor:pointer; transition:opacity 0.2s; }
+        .btn-sell:hover { opacity:0.88; }
+        .btn-hold { background:linear-gradient(135deg,#d97706,#f59e0b); color:#fff; border:none; border-radius:12px; padding:10px 24px; font-weight:700; font-size:14px; cursor:pointer; transition:opacity 0.2s; }
+        .btn-hold:hover { opacity:0.88; }
+
+        /* spinner */
+        .spin { animation:spin 0.8s linear infinite; }
+        @keyframes spin { to { transform:rotate(360deg); } }
+
+        /* ── Landing / Empty State ── */
+        #landingState { display:flex; }
+        #stockView    { display:none; }
+        #landingState.hidden { display:none; }
+        #stockView.visible   { display:block; }
+
+        .mover-card { background:#fff; border:1px solid rgba(2,132,199,0.14); border-radius:14px; padding:14px 16px; transition:all 0.18s; cursor:pointer; }
+        .mover-card:hover { transform:translateY(-2px); border-color:#7dd3fc; box-shadow:0 8px 24px rgba(14,165,233,0.12); }
+
+        .summary-badge { display:inline-block; padding:2px 10px; border-radius:999px; font-size:11px; font-weight:700; }
+        .bull-badge { background:#dcfce7; color:#15803d; }
+        .bear-badge { background:#fee2e2; color:#b91c1c; }
+        .neut-badge { background:#f1f5f9; color:#475569; }
+
+        /* ── Voice Assistant ── */
+        #voicePanel { position:fixed; bottom:24px; right:24px; z-index:200; display:flex; flex-direction:column; align-items:flex-end; gap:10px; }
+
+        #voiceExpandPanel { background:rgba(255,255,255,0.97); border:1px solid rgba(2,132,199,0.18); border-radius:20px; box-shadow:0 12px 40px rgba(2,132,199,0.18); padding:16px; width:300px; display:none; flex-direction:column; gap:10px; backdrop-filter:blur(12px); }
+        #voiceExpandPanel.open { display:flex; }
+
+        #micBtn { width:52px; height:52px; border-radius:50%; background:linear-gradient(135deg,#0ea5e9,#06b6d4); border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 6px 20px rgba(14,165,233,0.4); transition:all 0.2s; color:#fff; font-size:18px; position:relative; }
+        #micBtn:hover { transform:scale(1.08); box-shadow:0 8px 28px rgba(14,165,233,0.5); }
+        #micBtn.listening { background:linear-gradient(135deg,#ef4444,#f97316); box-shadow:0 6px 20px rgba(239,68,68,0.4); animation:pulse-ring 1.2s infinite; }
+        #micBtn.processing { background:linear-gradient(135deg,#8b5cf6,#7c3aed); }
+        @keyframes pulse-ring { 0%{box-shadow:0 0 0 0 rgba(239,68,68,0.4)} 70%{box-shadow:0 0 0 14px rgba(239,68,68,0)} 100%{box-shadow:0 0 0 0 rgba(239,68,68,0)} }
+
+        #voiceStatusDot { width:8px; height:8px; border-radius:50%; background:#94a3b8; display:inline-block; transition:background 0.3s; }
+        #voiceStatusDot.ready   { background:#22c55e; }
+        #voiceStatusDot.listening { background:#ef4444; animation:blink 0.8s infinite; }
+        #voiceStatusDot.processing { background:#8b5cf6; }
+        @keyframes blink { 50% { opacity:0.3; } }
+
+        #voiceTranscript { background:#f0f9ff; border:1px solid #bae6fd; border-radius:10px; padding:10px; font-size:12px; color:#0f172a; min-height:40px; max-height:80px; overflow-y:auto; line-height:1.5; }
+        #voiceCommandLog { font-size:11px; color:#64748b; max-height:60px; overflow-y:auto; }
+
+        .company-snippet { background:linear-gradient(135deg,#f0f9ff,#e0f2fe); border:1px solid #bae6fd; border-radius:12px; padding:10px 14px; margin-top:8px; }
+
+        /* ── Feature 1: Portfolio Tracker ── */
+        .portfolio-row { border-bottom:1px solid rgba(2,132,199,0.1); transition:background 0.15s; }
+        .portfolio-row:hover { background:rgba(14,165,233,0.04); }
+        .pnl-pos { color:#16a34a; font-weight:700; }
+        .pnl-neg { color:#dc2626; font-weight:700; }
+        #portfolioModal { position:fixed; inset:0; z-index:300; background:rgba(15,23,42,0.45); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; }
+        #portfolioModal.open { display:flex; }
+
+        /* ── Feature 2: Comparison Tool ── */
+        .compare-tag { display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font-size:11px; font-weight:700; border:1px solid; }
+
+        /* ── Feature 3: Indicator Toggles ── */
+        .indicator-toggle { display:flex; align-items:center; gap:6px; padding:5px 10px; border-radius:8px; border:1px solid rgba(2,132,199,0.2); cursor:pointer; font-size:11px; font-weight:600; color:#64748b; background:#f8fafc; transition:all 0.2s; user-select:none; }
+        .indicator-toggle.on { background:#eff6ff; color:#0369a1; border-color:#7dd3fc; }
+        .indicator-toggle .dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+        /* ── Feature 4: Prediction overlay legend ── */
+        .pred-legend { display:flex; align-items:center; gap:4px; font-size:11px; color:#64748b; }
+        .pred-legend .dashed { width:20px; height:2px; border-top:2px dashed #f97316; }
+
+        /* ── Feature 6: PDF button ── */
+        .btn-pdf { background:linear-gradient(135deg,#7c3aed,#a855f7); color:#fff; border:none; border-radius:10px; padding:8px 18px; font-weight:700; font-size:13px; cursor:pointer; transition:opacity 0.2s; display:flex; align-items:center; gap:6px; }
+        .btn-pdf:hover { opacity:0.88; }
+        #pdfProgress { display:none; position:fixed; inset:0; z-index:400; background:rgba(15,23,42,0.5); align-items:center; justify-content:center; }
+        #pdfProgress.show { display:flex; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+<!-- ── Live ticker ── -->
+<div class="ticker-wrap py-1.5 overflow-hidden relative z-20">
+    <div class="ticker-strip text-xs font-mono" id="tickerStrip">
+        <span class="mx-5 text-green-600">▲ AAPL $189.30 +1.2%</span>
+        <span class="mx-5 text-red-500">▼ TSLA $242.80 -0.8%</span>
+        <span class="mx-5 text-green-600">▲ NVDA $875.20 +3.1%</span>
+        <span class="mx-5 text-red-500">▼ META $480.10 -0.4%</span>
+        <span class="mx-5 text-green-600">▲ RELIANCE.NS ₹2,944 +0.6%</span>
+        <span class="mx-5 text-green-600">▲ TCS.NS ₹3,870 +1.1%</span>
+        <span class="mx-5 text-red-500">▼ INFY.NS ₹1,420 -0.3%</span>
+        <span class="mx-5 text-green-600">▲ MSFT $415.50 +0.9%</span>
+        <span class="mx-5 text-green-600">▲ GOOGL $175.30 +2.0%</span>
+        <span class="mx-5 text-green-600">▲ AAPL $189.30 +1.2%</span>
+        <span class="mx-5 text-red-500">▼ TSLA $242.80 -0.8%</span>
+        <span class="mx-5 text-green-600">▲ NVDA $875.20 +3.1%</span>
+        <span class="mx-5 text-red-500">▼ META $480.10 -0.4%</span>
+        <span class="mx-5 text-green-600">▲ RELIANCE.NS ₹2,944 +0.6%</span>
+    </div>
+</div>
+
+<div class="flex flex-1 overflow-hidden">
+
+    <!-- ── SIDEBAR ── -->
+    <aside id="sidebar" class="flex-shrink-0 flex flex-col py-6">
+        <div class="px-6 mb-8 flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-cyan-500 flex items-center justify-center shadow-lg">
+                <i class="fas fa-chart-line text-white text-sm"></i>
+            </div>
+            <div>
+                <p class="font-bold text-slate-900 text-sm leading-tight">SmartInvest</p>
+                <p class="text-sky-700 text-xs">AI Assistant</p>
+            </div>
+        </div>
+        <nav class="flex-1 px-3 space-y-1">
+            <a href="#stockHero"   onclick="scrollToSection('stockHero')"   class="nav-item active flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-sky-800">
+                <i class="fas fa-th-large w-4"></i> Overview
+            </a>
+            <a href="#tab-overview" onclick="switchTabById('overview')"     class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700">
+                <i class="fas fa-search-dollar w-4"></i> Stock Detail
+            </a>
+            <a href="#"             onclick="switchTabById('keymetrics')"   class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700">
+                <i class="fas fa-list-ol w-4"></i> Key Metrics
+            </a>
+            <a href="#"             onclick="openWatchlistPanel()"          class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700">
+                <i class="fas fa-star w-4"></i> Watchlist
+            </a>
+            <a href="#"             onclick="switchTabById('financials')"   class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700">
+                <i class="fas fa-coins w-4"></i> Financials
+            </a>
+            <a href="#"             onclick="openAlertModal()"              class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700">
+                <i class="fas fa-bell w-4"></i> Alerts
+            </a>
+            <a href="#"             onclick="switchTabById('news')"         class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700">
+                <i class="fas fa-newspaper w-4"></i> News
+            </a>
+            <a href="#"             onclick="openPortfolioTracker()"       class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700">
+                <i class="fas fa-briefcase w-4"></i> Portfolio
+            </a>
+            <a href="#"             onclick="switchTabById('compare')"     class="nav-item flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700">
+                <i class="fas fa-code-branch w-4"></i> Compare
+            </a>
+        </nav>
+        <!-- Watchlist panel inside sidebar -->
+        <div id="watchlistPanel" class="mx-3 mt-3 hidden">
+            <div class="card p-3">
+                <p class="text-xs font-semibold text-slate-600 mb-2"><i class="fas fa-star text-yellow-400 mr-1"></i>My Watchlist</p>
+                <div id="sidebarWatchlist" class="space-y-1 max-h-40 overflow-y-auto text-xs text-slate-700">
+                    <p class="text-slate-400 text-center py-2">Loading…</p>
+                </div>
+            </div>
+        </div>
+        <div class="px-4 mt-4">
+            <div class="card p-3 flex items-center gap-3">
+                <div class="w-9 h-9 rounded-full bg-gradient-to-br from-sky-500 to-cyan-500 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
+                    {{ user.username[0].upper() }}
+                </div>
+                <div class="flex-1 min-w-0">
+                    <p class="text-sm font-semibold text-slate-900 truncate">{{ user.username }}</p>
+                    <p class="text-xs text-slate-600 truncate">{{ user.email }}</p>
+                </div>
+            </div>
+            <a href="{{ url_for('auth.logout') }}" class="mt-2 w-full flex items-center justify-center gap-2 py-2 rounded-xl text-xs font-medium text-red-600 hover:bg-red-500/10 transition">
+                <i class="fas fa-sign-out-alt"></i> Sign Out
+            </a>
+        </div>
+    </aside>
+
+    <!-- ── MAIN CONTENT ── -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+
+        <!-- Topbar -->
+        <header id="topbar" class="flex items-center gap-4 px-6 py-3 sticky top-0 z-30">
+            <button onclick="document.getElementById('sidebar').classList.toggle('open')" class="md:hidden text-slate-600 hover:text-slate-900">
+                <i class="fas fa-bars"></i>
+            </button>
+            <div class="flex-1 max-w-lg relative">
+                <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
+                <input id="searchBox" class="input-dark w-full pl-9 pr-4 py-2 rounded-xl text-sm" placeholder="Search stocks, e.g. TSLA, AAPL, RELIANCE.NS…" autocomplete="off">
+                <ul id="searchResults" class="absolute top-full mt-2 left-0 right-0 bg-white border border-sky-200 rounded-xl shadow-xl max-h-64 overflow-y-auto hidden z-50"></ul>
+            </div>
+            <div class="flex items-center gap-2 ml-auto">
+                <!-- Currency toggle -->
+                <div class="flex items-center gap-1 bg-sky-50 border border-sky-200 rounded-xl p-1">
+                    <button id="btnUSD" class="currency-btn active" onclick="setCurrency('USD',this)">$ USD</button>
+                    <button id="btnINR" class="currency-btn" onclick="setCurrency('INR',this)">₹ INR</button>
+                </div>
+                <button onclick="loadStock(currentTicker)" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-medium transition">
+                    <i class="fas fa-sync-alt" id="refreshIcon"></i><span class="hidden sm:inline">Refresh</span>
+                </button>
+                <button id="watchlistToggleBtn" onclick="toggleWatchlist()" class="flex items-center gap-2 px-4 py-2 rounded-xl border border-sky-200 bg-white text-sm font-medium text-slate-700 hover:border-sky-400 transition">
+                    <i class="fas fa-star text-yellow-400"></i><span class="hidden sm:inline">Watchlist</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Sticky mini header -->
+        <div id="stockStickyHeader" class="px-6 py-2 flex items-center gap-4">
+            <span id="stickyTicker" class="font-bold text-slate-900 text-sm">TSLA</span>
+            <span id="stickyName" class="text-slate-500 text-xs hidden sm:inline">Tesla Inc</span>
+            <span id="stickyPrice" class="font-bold text-slate-900 text-sm ml-auto">—</span>
+            <span id="stickyChange" class="text-xs font-semibold text-green-600">—</span>
+        </div>
+
+        <!-- Page body -->
+        <main class="flex-1 overflow-y-auto" id="mainScroll">
+
+            <!-- ══════════════════════════════════════
+                 LANDING STATE (shown before search)
+                 ══════════════════════════════════════ -->
+            <div id="landingState" class="flex-col px-6 py-8 max-w-7xl mx-auto w-full">
+
+                <!-- Welcome Hero -->
+                <div class="text-center mb-10">
+                    <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-500 to-cyan-500 flex items-center justify-center shadow-xl mx-auto mb-4">
+                        <i class="fas fa-chart-line text-white text-2xl"></i>
+                    </div>
+                    <h2 class="text-3xl font-extrabold text-slate-900 mb-2">Welcome to <span class="text-sky-600">SmartInvest</span></h2>
+                    <p class="text-slate-500 text-base max-w-lg mx-auto">Search for any stock, ETF, or index to unlock deep AI-powered analytics, forecasts, and live market data.</p>
+                    <div class="mt-5 flex items-center justify-center gap-3 flex-wrap text-xs text-slate-400">
+                        <span class="flex items-center gap-1.5"><i class="fas fa-microphone text-sky-500"></i> Voice search available</span>
+                        <span>·</span>
+                        <span class="flex items-center gap-1.5"><i class="fas fa-robot text-purple-500"></i> AI recommendations</span>
+                        <span>·</span>
+                        <span class="flex items-center gap-1.5"><i class="fas fa-globe text-green-500"></i> US &amp; Indian markets</span>
+                    </div>
+                </div>
+
+                <!-- Quick-pick chips -->
+                <div class="flex flex-wrap justify-center gap-2 mb-10">
+                    <p class="w-full text-center text-xs font-semibold text-slate-400 uppercase tracking-widest mb-1">Quick pick</p>
+                    <button onclick="loadStock('AAPL')"  class="px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition">AAPL</button>
+                    <button onclick="loadStock('TSLA')"  class="px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition">TSLA</button>
+                    <button onclick="loadStock('NVDA')"  class="px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition">NVDA</button>
+                    <button onclick="loadStock('MSFT')"  class="px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition">MSFT</button>
+                    <button onclick="loadStock('GOOGL')" class="px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition">GOOGL</button>
+                    <button onclick="loadStock('RELIANCE.NS')" class="px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-700 text-xs font-semibold hover:bg-orange-100 transition">RELIANCE.NS</button>
+                    <button onclick="loadStock('TCS.NS')"      class="px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-700 text-xs font-semibold hover:bg-orange-100 transition">TCS.NS</button>
+                    <button onclick="loadStock('HDFCBANK.NS')" class="px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-200 text-orange-700 text-xs font-semibold hover:bg-orange-100 transition">HDFCBANK.NS</button>
+                </div>
+
+                <!-- Gainers & Losers + Daily Summary -->
+                <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+
+                    <!-- Top 5 Gainers -->
+                    <div class="card p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-green-100 flex items-center justify-center"><i class="fas fa-arrow-trend-up text-green-600 text-xs"></i></span>
+                                Top 5 Gainers
+                            </h3>
+                            <span class="text-xs text-slate-400" id="glUpdatedTime">Today</span>
+                        </div>
+                        <div id="gainersList" class="space-y-2">
+                            <div class="shimmer h-12 rounded-xl"></div>
+                            <div class="shimmer h-12 rounded-xl"></div>
+                            <div class="shimmer h-12 rounded-xl"></div>
+                            <div class="shimmer h-12 rounded-xl"></div>
+                            <div class="shimmer h-12 rounded-xl"></div>
+                        </div>
+                    </div>
+
+                    <!-- Top 5 Losers -->
+                    <div class="card p-5">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+                                <span class="w-6 h-6 rounded-lg bg-red-100 flex items-center justify-center"><i class="fas fa-arrow-trend-down text-red-500 text-xs"></i></span>
+                                Top 5 Losers
+                            </h3>
+                        </div>
+                        <div id="losersList" class="space-y-2">
+                            <div class="shimmer h-12 rounded-xl"></div>
+                            <div class="shimmer h-12 rounded-xl"></div>
+                            <div class="shimmer h-12 rounded-xl"></div>
+                            <div class="shimmer h-12 rounded-xl"></div>
+                            <div class="shimmer h-12 rounded-xl"></div>
+                        </div>
+                    </div>
+
+                    <!-- Daily Market Summary -->
+                    <div class="card p-5 flex flex-col">
+                        <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2 mb-4">
+                            <span class="w-6 h-6 rounded-lg bg-sky-100 flex items-center justify-center"><i class="fas fa-newspaper text-sky-600 text-xs"></i></span>
+                            Daily Market Summary
+                        </h3>
+                        <div id="dailySummary" class="flex-1 space-y-3">
+                            <div class="shimmer h-8 rounded-xl"></div>
+                            <div class="shimmer h-20 rounded-xl"></div>
+                            <div class="shimmer h-8 rounded-xl"></div>
+                        </div>
+                        <div class="mt-4 pt-3 border-t border-sky-100">
+                            <p class="text-xs text-slate-400 flex items-center gap-1.5"><i class="fas fa-clock"></i> Auto-refreshes every 5 minutes</p>
+                        </div>
+                    </div>
+
+                </div><!-- /grid -->
+            </div><!-- /landingState -->
+
+            <!-- ══════════════════════════════════════
+                 STOCK VIEW (shown after search)
+                 ══════════════════════════════════════ -->
+            <div id="stockView">
+
+            <!-- ── Stock Hero ── -->
+            <div class="bg-white border-b border-sky-100 px-6 py-5" id="stockHero">
+                <div class="max-w-7xl mx-auto">
+                    <div class="flex flex-col sm:flex-row sm:items-start gap-4 mb-4">
+                        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-sky-100 to-cyan-100 border border-sky-200 flex items-center justify-center shadow-sm flex-shrink-0">
+                            <span id="stockLogoFallback" class="text-2xl font-extrabold text-sky-600">T</span>
+                        </div>
+                            <div class="flex-1">
+                            <div class="flex flex-wrap items-center gap-2 mb-1">
+                                <h1 id="heroName" class="text-2xl font-extrabold text-slate-900">Tesla Inc</h1>
+                                <span id="heroTicker" class="px-2.5 py-0.5 rounded-lg bg-sky-50 border border-sky-200 text-sky-800 text-xs font-bold">TSLA</span>
+                                <span id="heroExchange" class="text-xs text-slate-500">NASDAQ</span>
+                                <span id="heroSector" class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs">—</span>
+                            </div>
+                            <!-- Company 2-3 line snippet -->
+                            <div class="company-snippet mt-2">
+                                <p id="heroSnippet" class="text-xs text-slate-600 leading-relaxed line-clamp-3">Loading company info…</p>
+                                <div class="flex gap-3 mt-2 flex-wrap text-xs">
+                                    <span class="text-slate-400"><i class="fas fa-industry mr-1 text-sky-400"></i><span id="heroIndustry">—</span></span>
+                                    <span class="text-slate-400"><i class="fas fa-users mr-1 text-sky-400"></i><span id="heroEmpCount">—</span> employees</span>
+                                    <span class="text-slate-400"><i class="fas fa-map-marker-alt mr-1 text-sky-400"></i><span id="heroCountry">—</span></span>
+                                </div>
+                            </div>
+                            <p id="heroDescription" class="hidden text-sm text-slate-500 max-w-2xl leading-relaxed">Loading company info…</p>
+                        </div>
+                        <!-- Price block -->
+                        <div class="sm:text-right flex-shrink-0">
+                            <div id="heroPrice" class="text-3xl font-extrabold text-slate-900 leading-none">—</div>
+                            <div id="heroChange" class="text-base font-semibold text-slate-500 mt-1">—</div>
+                            <div id="heroUpdateTime" class="text-xs text-slate-400 mt-1">—</div>
+                            <!-- BUY / SELL / HOLD action buttons -->
+                            <div class="flex gap-2 mt-3 sm:justify-end flex-wrap" id="actionBtnsRow">
+                                <button id="buyActionBtn"  onclick="executeTrade('buy')"  class="btn-buy hidden">
+                                    <i class="fas fa-arrow-up mr-1"></i>BUY
+                                </button>
+                                <button id="sellActionBtn" onclick="executeTrade('sell')" class="btn-sell hidden">
+                                    <i class="fas fa-arrow-down mr-1"></i>SELL
+                                </button>
+                            </div>
+                            <div class="flex gap-2 mt-2 sm:justify-end flex-wrap">
+                                <button onclick="toggleWatchlist()" id="watchBtn" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 text-sky-700 text-xs font-semibold hover:bg-sky-100 transition">
+                                    <i class="fas fa-star text-yellow-400 text-xs"></i> Add to Watchlist
+                                </button>
+                                <button onclick="openAlertModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-200 bg-white text-slate-700 text-xs font-semibold hover:border-sky-400 transition">
+                                    <i class="fas fa-bell text-xs"></i> Set Alert
+                                </button>
+                                <button onclick="shareStock()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-200 bg-white text-slate-700 text-xs font-semibold hover:border-sky-400 transition">
+                                    <i class="fas fa-share-alt text-xs"></i> Share
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Quick stats -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mb-4">
+                        <div class="metric-card"><div class="text-xs text-slate-500 mb-1">Open</div><div class="text-sm font-bold text-slate-900" id="qs-open">—</div></div>
+                        <div class="metric-card"><div class="text-xs text-slate-500 mb-1">Day High</div><div class="text-sm font-bold text-green-600" id="qs-high">—</div></div>
+                        <div class="metric-card"><div class="text-xs text-slate-500 mb-1">Day Low</div><div class="text-sm font-bold text-red-500" id="qs-low">—</div></div>
+                        <div class="metric-card"><div class="text-xs text-slate-500 mb-1">Volume</div><div class="text-sm font-bold text-slate-900" id="qs-volume">—</div></div>
+                        <div class="metric-card"><div class="text-xs text-slate-500 mb-1">Market Cap</div><div class="text-sm font-bold text-slate-900" id="qs-mcap">—</div></div>
+                        <div class="metric-card"><div class="text-xs text-slate-500 mb-1">52W Range</div><div class="text-sm font-bold text-slate-900" id="qs-52w">—</div></div>
+                    </div>
+
+                    <!-- 52W range bar -->
+                    <div class="mb-2">
+                        <div class="flex justify-between text-xs text-slate-500 mb-1">
+                            <span>52W Low: <span id="range52Low" class="font-semibold text-red-500">—</span></span>
+                            <span class="font-semibold text-slate-600" id="rangeCurrentLabel">—</span>
+                            <span>52W High: <span id="range52High" class="font-semibold text-green-600">—</span></span>
+                        </div>
+                        <div class="progress-track"><div class="progress-fill" id="rangeBar" style="width:0%"></div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── TAB BAR ── -->
+            <div class="bg-white sticky top-[53px] z-20 px-6">
+                <div class="max-w-7xl mx-auto tab-bar flex">
+                    <button class="tab-btn active" onclick="switchTab('overview',this)" data-tab="overview"><i class="fas fa-th-large text-xs"></i> Overview</button>
+                    <button class="tab-btn" onclick="switchTab('keymetrics',this)" data-tab="keymetrics"><i class="fas fa-list-ol text-xs"></i> Key Metrics</button>
+                    <button class="tab-btn" onclick="switchTab('forecast',this)" data-tab="forecast"><i class="fas fa-chart-line text-xs"></i> Forecast</button>
+                    <button class="tab-btn" onclick="switchTab('peers',this)" data-tab="peers"><i class="fas fa-users text-xs"></i> Peers</button>
+                    <button class="tab-btn" onclick="switchTab('financials',this)" data-tab="financials"><i class="fas fa-coins text-xs"></i> Financials</button>
+                    <button class="tab-btn" onclick="switchTab('news',this)" data-tab="news"><i class="fas fa-newspaper text-xs"></i> News</button>
+                    <button class="tab-btn" onclick="switchTab('compare',this)" data-tab="compare"><i class="fas fa-code-branch text-xs"></i> Compare</button>
+                </div>
+            </div>
+
+            <!-- ── TAB CONTENT ── -->
+            <div class="max-w-7xl mx-auto px-6 py-6">
+
+                <!-- OVERVIEW TAB -->
+                <div id="tab-overview" class="tab-panel active">
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                        <div class="xl:col-span-2 space-y-5">
+                            <!-- Price chart -->
+                            <div class="card p-5">
+                                <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+                                    <div>
+                                        <h3 class="text-sm font-semibold text-slate-700">Price Chart</h3>
+                                        <p class="text-xs text-slate-400 mt-0.5">Historical price performance</p>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 flex-wrap" id="timeframeBtns">
+                                        <button class="time-btn active" onclick="setTimeframe('1D',this)">1D</button>
+                                        <button class="time-btn" onclick="setTimeframe('1W',this)">1W</button>
+                                        <button class="time-btn" onclick="setTimeframe('1M',this)">1M</button>
+                                        <button class="time-btn" onclick="setTimeframe('3M',this)">3M</button>
+                                        <button class="time-btn" onclick="setTimeframe('1Y',this)">1Y</button>
+                                        <button class="time-btn" onclick="setTimeframe('5Y',this)">5Y</button>
+                                        <button class="time-btn" onclick="setTimeframe('MAX',this)">Max</button>
+                                    </div>
+                                </div>
+                                <!-- Feature 3: Technical Indicator Toggles -->
+                                <div class="flex flex-wrap gap-2 mb-3" id="indicatorToggles">
+                                    <span class="text-xs font-semibold text-slate-500 flex items-center">Overlays:</span>
+                                    <div class="indicator-toggle on" id="toggle-ma20" onclick="toggleIndicator('ma20')"><span class="dot" style="background:#f59e0b"></span>MA 20</div>
+                                    <div class="indicator-toggle" id="toggle-bb" onclick="toggleIndicator('bb')"><span class="dot" style="background:#a855f7"></span>Bollinger Bands</div>
+                                    <div class="indicator-toggle" id="toggle-macd" onclick="toggleIndicator('macd')"><span class="dot" style="background:#06b6d4"></span>MACD</div>
+                                    <div class="indicator-toggle" id="toggle-fib" onclick="toggleIndicator('fib')"><span class="dot" style="background:#f97316"></span>Fibonacci</div>
+                                    <div class="indicator-toggle on" id="toggle-pred" onclick="toggleIndicator('pred')"><span class="dot" style="background:#f97316; border:1px dashed #ea580c"></span>7-Day Forecast</div>
+                                </div>
+                                <div class="h-72 relative">
+                                    <canvas id="priceChart"></canvas>
+                                    <div id="chartLoader" class="absolute inset-0 flex items-center justify-center bg-white/70 rounded-xl hidden">
+                                        <div class="flex flex-col items-center gap-2">
+                                            <div class="w-8 h-8 border-2 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
+                                            <span class="text-xs text-sky-600">Loading…</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex justify-between items-center mt-3">
+                                    <span class="text-xs text-slate-400" id="chartUpdated">—</span>
+                                    <div class="flex gap-3 text-xs flex-wrap items-center">
+                                        <span class="flex items-center gap-1"><span class="w-3 h-1 bg-sky-500 inline-block rounded"></span>Price</span>
+                                        <span class="flex items-center gap-1" id="legendMA20"><span class="w-3 h-1 bg-amber-400 inline-block rounded"></span>MA20</span>
+                                        <span class="flex items-center gap-1 pred-legend" id="legendPred"><span class="dashed"></span>7D Forecast</span>
+                                        <button onclick="downloadPDFReport()" class="btn-pdf ml-2"><i class="fas fa-file-pdf"></i> PDF Report</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- Volume + RSI -->
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                                <div class="card p-5">
+                                    <h3 class="text-sm font-semibold text-slate-700 mb-3"><i class="fas fa-chart-bar mr-1 text-sky-500"></i>Volume</h3>
+                                    <div class="h-44"><canvas id="volumeChart"></canvas></div>
+                                </div>
+                                <div class="card p-5">
+                                    <h3 class="text-sm font-semibold text-slate-700 mb-3"><i class="fas fa-wave-square mr-1 text-sky-500"></i>RSI (14)</h3>
+                                    <div class="h-44"><canvas id="rsiChart"></canvas></div>
+                                </div>
+                            </div>
+                            <!-- About -->
+                            <div class="card p-5">
+                                <h3 class="text-sm font-semibold text-slate-700 mb-3"><i class="fas fa-info-circle mr-1 text-sky-500"></i>About</h3>
+                                <p id="aboutText" class="text-sm text-slate-600 leading-relaxed">—</p>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
+                                    <div class="metric-card"><div class="text-xs text-slate-500">Sector</div><div class="text-sm font-semibold text-slate-800 mt-0.5" id="aboutSector">—</div></div>
+                                    <div class="metric-card"><div class="text-xs text-slate-500">Industry</div><div class="text-sm font-semibold text-slate-800 mt-0.5" id="aboutIndustry">—</div></div>
+                                    <div class="metric-card"><div class="text-xs text-slate-500">Employees</div><div class="text-sm font-semibold text-slate-800 mt-0.5" id="aboutEmployees">—</div></div>
+                                    <div class="metric-card"><div class="text-xs text-slate-500">Exchange</div><div class="text-sm font-semibold text-sky-600 mt-0.5" id="aboutExchange">—</div></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right sidebar -->
+                        <div class="space-y-5">
+                            <!-- AI Recommendation -->
+                            <div class="card p-5">
+                                <h3 class="text-sm font-semibold text-slate-700 mb-3"><i class="fas fa-robot mr-1 text-sky-500"></i>AI Recommendation</h3>
+                                <div id="aiActionBadge" class="text-3xl font-extrabold text-center py-2 text-slate-400">—</div>
+                                <!-- Buy/Sell action buttons inside recommendation panel -->
+                                <div class="flex gap-2 justify-center mt-2 mb-3" id="recActionBtns">
+                                    <button onclick="executeTrade('buy')"  id="recBuyBtn"  class="btn-buy hidden text-xs px-4 py-2"><i class="fas fa-arrow-up mr-1"></i>BUY NOW</button>
+                                    <button onclick="executeTrade('sell')" id="recSellBtn" class="btn-sell hidden text-xs px-4 py-2"><i class="fas fa-arrow-down mr-1"></i>SELL NOW</button>
+                                    <button onclick="executeTrade('hold')" id="recHoldBtn" class="btn-hold hidden text-xs px-4 py-2"><i class="fas fa-pause mr-1"></i>HOLD</button>
+                                </div>
+                                <div class="mt-1 space-y-2.5 text-sm">
+                                    <div class="flex justify-between py-1 border-b border-sky-50"><span class="text-slate-500">Current Price</span><span class="font-semibold text-slate-800" id="aiCurrentPrice">—</span></div>
+                                    <div class="flex justify-between py-1 border-b border-sky-50"><span class="text-slate-500">Target Price</span><span class="font-semibold text-green-600" id="aiTarget">—</span></div>
+                                    <div class="flex justify-between py-1 border-b border-sky-50"><span class="text-slate-500">Potential Return</span><span class="font-semibold text-green-600" id="aiReturn">—</span></div>
+                                    <div class="flex justify-between py-1 border-b border-sky-50"><span class="text-slate-500">Sentiment</span><span class="font-semibold text-sky-700" id="aiSentiment">—</span></div>
+                                    <div class="flex justify-between py-1 border-b border-sky-50"><span class="text-slate-500">RSI (14)</span><span class="font-semibold text-slate-800" id="aiRsi">—</span></div>
+                                    <div class="flex justify-between py-1"><span class="text-slate-500">Score</span><span class="font-semibold text-sky-700" id="aiScore">—</span></div>
+                                </div>
+                                <div class="mt-3">
+                                    <div class="flex justify-between text-xs text-slate-500 mb-1"><span>Confidence</span><span id="aiConfPct">—</span></div>
+                                    <div class="progress-track"><div class="progress-fill" id="aiConfBar" style="width:0%"></div></div>
+                                </div>
+                            </div>
+                            <!-- AI Insights -->
+                            <div class="card p-5">
+                                <div class="flex items-center justify-between mb-3">
+                                    <h3 class="text-sm font-semibold text-slate-700"><i class="fas fa-brain mr-1 text-sky-500"></i>AI Insights</h3>
+                                    <button onclick="loadInsights()" class="text-xs px-2.5 py-1.5 rounded-lg border border-sky-200 text-slate-600 hover:border-sky-400 transition"><i class="fas fa-sync-alt mr-1"></i>Update</button>
+                                </div>
+                                <ul id="insightsList" class="space-y-2 text-sm text-slate-600">
+                                    <li class="text-slate-400 text-xs">Select a stock to load insights.</li>
+                                </ul>
+                            </div>
+                            <!-- Technical Indicators -->
+                            <div class="card p-5">
+                                <h3 class="text-sm font-semibold text-slate-700 mb-3"><i class="fas fa-signal mr-1 text-sky-500"></i>Technical Indicators</h3>
+                                <div class="space-y-2">
+                                    <div class="flex justify-between items-center py-1.5 border-b border-sky-50 text-sm"><span class="text-slate-500">MA (20)</span><span class="font-medium text-slate-800" id="techMA20">—</span></div>
+                                    <div class="flex justify-between items-center py-1.5 border-b border-sky-50 text-sm"><span class="text-slate-500">MA (50)</span><span class="font-medium text-slate-800" id="techMA50">—</span></div>
+                                    <div class="flex justify-between items-center py-1.5 border-b border-sky-50 text-sm"><span class="text-slate-500">RSI (14)</span><span class="font-medium text-slate-800" id="techRSI">—</span></div>
+                                    <div class="flex justify-between items-center py-1.5 border-b border-sky-50 text-sm"><span class="text-slate-500">Momentum</span><span class="font-medium text-slate-800" id="techMom">—</span></div>
+                                    <div class="flex justify-between items-center py-1.5 text-sm"><span class="text-slate-500">Sentiment</span><span class="font-medium text-slate-800" id="techSent">—</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KEY METRICS TAB -->
+                <div id="tab-keymetrics" class="tab-panel">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="card p-6">
+                            <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-sky-100 flex items-center justify-center"><i class="fas fa-balance-scale text-sky-600 text-xs"></i></span>Valuation Ratios</h3>
+                            <div class="grid grid-cols-2 gap-3" id="valuationGrid"><div class="shimmer h-16"></div><div class="shimmer h-16"></div><div class="shimmer h-16"></div><div class="shimmer h-16"></div></div>
+                        </div>
+                        <div class="card p-6">
+                            <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-green-100 flex items-center justify-center"><i class="fas fa-percentage text-green-600 text-xs"></i></span>Profitability</h3>
+                            <div class="grid grid-cols-2 gap-3" id="profitabilityGrid"><div class="shimmer h-16"></div><div class="shimmer h-16"></div><div class="shimmer h-16"></div><div class="shimmer h-16"></div></div>
+                        </div>
+                        <div class="card p-6">
+                            <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-purple-100 flex items-center justify-center"><i class="fas fa-rocket text-purple-600 text-xs"></i></span>Growth Metrics</h3>
+                            <div class="grid grid-cols-2 gap-3" id="growthGrid"><div class="shimmer h-16"></div><div class="shimmer h-16"></div><div class="shimmer h-16"></div><div class="shimmer h-16"></div></div>
+                        </div>
+                        <div class="card p-6">
+                            <h3 class="text-sm font-semibold text-slate-700 mb-4 flex items-center gap-2"><span class="w-6 h-6 rounded-lg bg-amber-100 flex items-center justify-center"><i class="fas fa-tag text-amber-600 text-xs"></i></span>Price Statistics</h3>
+                            <div class="grid grid-cols-2 gap-3" id="priceStatsGrid"><div class="shimmer h-16"></div><div class="shimmer h-16"></div><div class="shimmer h-16"></div><div class="shimmer h-16"></div></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- FORECAST TAB -->
+                <div id="tab-forecast" class="tab-panel">
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                        <div class="xl:col-span-2 space-y-5">
+                            <div class="card p-6">
+                                <h3 class="text-base font-bold text-slate-800 mb-5">Analyst Price Target</h3>
+                                <div class="flex flex-col sm:flex-row sm:items-center gap-6 mb-6">
+                                    <div class="text-center sm:text-left">
+                                        <div class="text-4xl font-extrabold text-green-600" id="fcTargetPrice">—</div>
+                                        <div class="text-xs text-slate-500 mt-1">AI Predicted Target</div>
+                                        <div class="text-sm font-semibold text-green-600 mt-1" id="fcUpside">—</div>
+                                    </div>
+                                    <div class="flex-1">
+                                        <div class="space-y-3">
+                                            <div class="forecast-bar"><span class="text-xs text-slate-500 w-16">High</span><div class="flex-1 progress-track"><div class="progress-fill bg-gradient-to-r from-green-400 to-green-600" id="fcHighBar" style="width:90%"></div></div><span class="text-xs font-bold text-green-600 w-16 text-right" id="fcHigh">—</span></div>
+                                            <div class="forecast-bar"><span class="text-xs text-slate-500 w-16">Median</span><div class="flex-1 progress-track"><div class="progress-fill" id="fcMedianBar" style="width:65%"></div></div><span class="text-xs font-bold text-sky-600 w-16 text-right" id="fcMedian">—</span></div>
+                                            <div class="forecast-bar" style="border-bottom:none"><span class="text-xs text-slate-500 w-16">Low</span><div class="flex-1 progress-track"><div class="progress-fill bg-gradient-to-r from-red-400 to-red-500" id="fcLowBar" style="width:30%"></div></div><span class="text-xs font-bold text-red-500 w-16 text-right" id="fcLow">—</span></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-4 flex-wrap">
+                                    <div class="flex-1 min-w-48"><div class="flex justify-between text-xs mb-1"><span class="font-semibold text-green-600">Buy / Strong Buy</span><span id="fcBuyCount">—</span></div><div class="progress-track"><div class="progress-fill bg-gradient-to-r from-green-400 to-green-600" id="fcBuyBar" style="width:0%"></div></div></div>
+                                    <div class="flex-1 min-w-48"><div class="flex justify-between text-xs mb-1"><span class="font-semibold text-yellow-500">Hold</span><span id="fcHoldCount">—</span></div><div class="progress-track"><div class="progress-fill bg-gradient-to-r from-yellow-400 to-amber-400" id="fcHoldBar" style="width:0%"></div></div></div>
+                                    <div class="flex-1 min-w-48"><div class="flex justify-between text-xs mb-1"><span class="font-semibold text-red-500">Sell / Strong Sell</span><span id="fcSellCount">—</span></div><div class="progress-track"><div class="progress-fill bg-gradient-to-r from-red-400 to-red-500" id="fcSellBar" style="width:0%"></div></div></div>
+                                </div>
+                            </div>
+                            <div class="card p-6">
+                                <h3 class="text-sm font-semibold text-slate-700 mb-4">AI Price Forecast (14 days)</h3>
+                                <div class="h-64"><canvas id="forecastChart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="space-y-5">
+                            <div class="card p-6 text-center">
+                                <h3 class="text-sm font-semibold text-slate-700 mb-4">AI Consensus</h3>
+                                <div id="consensusVerdict" class="text-4xl font-extrabold text-green-600 py-3">—</div>
+                                <div class="text-sm text-slate-500 mt-1" id="consensusCount">—</div>
+                                <div class="flex justify-center gap-3 mt-4 flex-wrap">
+                                    <div class="flex flex-col items-center"><div class="text-2xl font-bold text-green-600" id="consensusBuyPct">—</div><div class="text-xs text-slate-500">Buy</div></div>
+                                    <div class="w-px bg-sky-100 my-1"></div>
+                                    <div class="flex flex-col items-center"><div class="text-2xl font-bold text-yellow-500" id="consensusHoldPct">—</div><div class="text-xs text-slate-500">Hold</div></div>
+                                    <div class="w-px bg-sky-100 my-1"></div>
+                                    <div class="flex flex-col items-center"><div class="text-2xl font-bold text-red-500" id="consensusSellPct">—</div><div class="text-xs text-slate-500">Sell</div></div>
+                                </div>
+                            </div>
+                            <div class="card p-6">
+                                <h3 class="text-sm font-semibold text-slate-700 mb-3">EPS Estimates</h3>
+                                <div class="space-y-3">
+                                    <div class="flex justify-between items-center py-2 border-b border-sky-50 text-sm"><span class="text-slate-500">EPS (TTM)</span><span class="font-semibold text-slate-800" id="epsQ0">—</span></div>
+                                    <div class="flex justify-between items-center py-2 border-b border-sky-50 text-sm"><span class="text-slate-500">Forward EPS</span><span class="font-semibold text-sky-600" id="epsQ1">—</span></div>
+                                    <div class="flex justify-between items-center py-2 border-b border-sky-50 text-sm"><span class="text-slate-500">P/E (TTM)</span><span class="font-semibold text-slate-800" id="epsY0">—</span></div>
+                                    <div class="flex justify-between items-center py-2 text-sm"><span class="text-slate-500">PEG Ratio</span><span class="font-semibold text-green-600" id="epsY1">—</span></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- PEERS TAB -->
+                <div id="tab-peers" class="tab-panel">
+                    <div class="card p-0 overflow-hidden">
+                        <div class="px-6 py-4 border-b border-sky-100 flex items-center justify-between">
+                            <h3 class="text-sm font-semibold text-slate-700">Peer Comparison</h3>
+                            <span class="text-xs text-slate-400" id="peersSectorLabel">—</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="bg-sky-50 border-b border-sky-100 text-xs text-slate-500 font-semibold">
+                                        <th class="px-6 py-3 text-left">Company</th>
+                                        <th class="px-4 py-3 text-right">Price</th>
+                                        <th class="px-4 py-3 text-right">Change</th>
+                                        <th class="px-4 py-3 text-right">Market Cap</th>
+                                        <th class="px-4 py-3 text-right">P/E</th>
+                                        <th class="px-4 py-3 text-right">EPS</th>
+                                        <th class="px-4 py-3 text-right">Revenue</th>
+                                        <th class="px-4 py-3 text-right">Rating</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="peersTableBody"><tr><td colspan="8" class="text-center py-6 text-slate-400 text-sm">Load a stock to see peers</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card p-6 mt-5">
+                        <h3 class="text-sm font-semibold text-slate-700 mb-4">1-Year Return Comparison</h3>
+                        <div class="h-72"><canvas id="peersChart"></canvas></div>
+                    </div>
+                </div>
+
+                <!-- FINANCIALS TAB -->
+                <div id="tab-financials" class="tab-panel">
+                    <div class="flex gap-2 mb-5" id="finPeriodBtns">
+                        <button onclick="setFinancialPeriod('quarterly',this)" class="time-btn active">Quarterly</button>
+                        <button onclick="setFinancialPeriod('annual',this)" class="time-btn">Annual</button>
+                    </div>
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                        <div class="card p-6"><h3 class="text-sm font-semibold text-slate-700 mb-4"><i class="fas fa-chart-bar mr-1 text-sky-500"></i>Revenue</h3><div class="h-64"><canvas id="revenueChart"></canvas></div></div>
+                        <div class="card p-6"><h3 class="text-sm font-semibold text-slate-700 mb-4"><i class="fas fa-chart-bar mr-1 text-green-500"></i>Net Income</h3><div class="h-64"><canvas id="netIncomeChart"></canvas></div></div>
+                        <div class="card p-6"><h3 class="text-sm font-semibold text-slate-700 mb-4"><i class="fas fa-chart-area mr-1 text-purple-500"></i>Gross Profit</h3><div class="h-64"><canvas id="grossProfitChart"></canvas></div></div>
+                        <div class="card p-6"><h3 class="text-sm font-semibold text-slate-700 mb-4"><i class="fas fa-money-bill-wave mr-1 text-amber-500"></i>Free Cash Flow</h3><div class="h-64"><canvas id="fcfChart"></canvas></div></div>
+                    </div>
+                    <div class="card p-6 mt-5">
+                        <h3 class="text-sm font-semibold text-slate-700 mb-4">Income Statement Summary</h3>
+                        <p id="financialsNote" class="text-xs text-slate-400 mb-3">—</p>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm">
+                                <thead>
+                                    <tr class="bg-sky-50 border-b border-sky-100 text-xs text-slate-500 font-semibold">
+                                        <th class="px-4 py-3 text-left">Metric</th>
+                                        <th class="px-4 py-3 text-right" id="finCol1">—</th>
+                                        <th class="px-4 py-3 text-right" id="finCol2">—</th>
+                                        <th class="px-4 py-3 text-right" id="finCol3">—</th>
+                                        <th class="px-4 py-3 text-right" id="finCol4">—</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="financialsTableBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- NEWS TAB -->
+                <div id="tab-news" class="tab-panel">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="lg:col-span-2 space-y-4" id="newsList">
+                            <div class="text-slate-400 text-sm text-center py-8">Load a stock to see news</div>
+                        </div>
+                        <div class="space-y-5">
+                            <div class="card p-5">
+                                <h3 class="text-sm font-semibold text-slate-700 mb-3"><i class="fas fa-chart-pie mr-1 text-sky-500"></i>Sentiment Analysis</h3>
+                                <div class="space-y-3">
+                                    <div><div class="flex justify-between text-xs mb-1"><span class="text-green-600 font-medium">Positive</span><span id="newsSentPos">—</span></div><div class="progress-track"><div class="progress-fill bg-gradient-to-r from-green-400 to-green-600" id="newsSentPosBar" style="width:0%"></div></div></div>
+                                    <div><div class="flex justify-between text-xs mb-1"><span class="text-slate-500 font-medium">Neutral</span><span id="newsSentNeu">—</span></div><div class="progress-track"><div class="progress-fill bg-gradient-to-r from-slate-300 to-slate-400" id="newsSentNeuBar" style="width:0%"></div></div></div>
+                                    <div><div class="flex justify-between text-xs mb-1"><span class="text-red-500 font-medium">Negative</span><span id="newsSentNeg">—</span></div><div class="progress-track"><div class="progress-fill bg-gradient-to-r from-red-400 to-red-500" id="newsSentNegBar" style="width:0%"></div></div></div>
+                                </div>
+                                <div class="mt-4 p-3 rounded-xl bg-sky-50 border border-sky-200">
+                                    <p class="text-xs text-slate-500">Overall Score</p>
+                                    <p class="text-lg font-bold text-sky-700 mt-0.5" id="newsSentScore">—</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- FEATURE 2: COMPARE TAB -->
+                <div id="tab-compare" class="tab-panel">
+                    <div class="space-y-5">
+                        <div class="card p-5">
+                            <h3 class="text-sm font-semibold text-slate-700 mb-3"><i class="fas fa-code-branch mr-1 text-sky-500"></i>Stock Comparison Tool</h3>
+                            <p class="text-xs text-slate-400 mb-4">Overlay two stocks on the same chart to compare performance side-by-side.</p>
+                            <div class="flex flex-wrap gap-3 items-end mb-4">
+                                <div>
+                                    <label class="text-xs font-semibold text-slate-600 block mb-1">Stock A (Primary)</label>
+                                    <input id="compareTickerA" class="input-dark rounded-xl px-3 py-2 text-sm w-36" placeholder="e.g. AAPL" value="">
+                                </div>
+                                <div>
+                                    <label class="text-xs font-semibold text-slate-600 block mb-1">Stock B (Compare)</label>
+                                    <input id="compareTickerB" class="input-dark rounded-xl px-3 py-2 text-sm w-36" placeholder="e.g. MSFT" value="">
+                                </div>
+                                <div>
+                                    <label class="text-xs font-semibold text-slate-600 block mb-1">Period</label>
+                                    <select id="comparePeriod" class="input-dark rounded-xl px-3 py-2 text-sm">
+                                        <option value="30">1 Month</option>
+                                        <option value="90" selected>3 Months</option>
+                                        <option value="180">6 Months</option>
+                                        <option value="365">1 Year</option>
+                                    </select>
+                                </div>
+                                <button onclick="runComparison()" class="px-5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold transition flex items-center gap-2">
+                                    <i class="fas fa-chart-line"></i> Compare
+                                </button>
+                            </div>
+                            <!-- Compare chart -->
+                            <div class="h-72 relative">
+                                <canvas id="compareChart"></canvas>
+                                <div id="compareLoader" class="absolute inset-0 flex items-center justify-center bg-white/80 rounded-xl hidden">
+                                    <div class="flex flex-col items-center gap-2">
+                                        <div class="w-8 h-8 border-2 border-sky-500 border-t-transparent rounded-full animate-spin"></div>
+                                        <span class="text-xs text-sky-600">Loading comparison…</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="flex gap-4 mt-3 text-xs" id="compareLegend"></div>
+                        </div>
+                        <!-- Comparison stats table -->
+                        <div class="card p-5" id="compareStatsCard" style="display:none">
+                            <h3 class="text-sm font-semibold text-slate-700 mb-3">Side-by-Side Metrics</h3>
+                            <div class="overflow-x-auto">
+                                <table class="w-full text-sm" id="compareStatsTable">
+                                    <thead><tr class="bg-sky-50 text-xs text-slate-500">
+                                        <th class="px-4 py-2 text-left">Metric</th>
+                                        <th class="px-4 py-2 text-right" id="compareColA">Stock A</th>
+                                        <th class="px-4 py-2 text-right" id="compareColB">Stock B</th>
+                                    </tr></thead>
+                                    <tbody id="compareStatsBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div><!-- end tab content -->
+            </div><!-- /stockView -->
+        </main>
+    </div>
+</div>
+
+<!-- ── PDF Progress Overlay ── -->
+<div id="pdfProgress" class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[500] hidden items-center justify-center">
+    <div class="card p-8 flex flex-col items-center gap-4 max-w-xs w-full mx-4">
+        <div class="w-12 h-12 border-3 border-purple-500 border-t-transparent rounded-full animate-spin" style="border-width:3px"></div>
+        <p class="text-sm font-semibold text-slate-700">Generating PDF Report…</p>
+        <p class="text-xs text-slate-400 text-center">Compiling stock analysis, AI insights & predictions</p>
+    </div>
+</div>
+
+<!-- ── Portfolio Tracker Modal ── -->
+<div id="portfolioModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-[200] hidden items-center justify-center">
+    <div class="card p-0 w-full max-w-3xl mx-4 max-h-[90vh] flex flex-col overflow-hidden">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-sky-100">
+            <div>
+                <h3 class="text-base font-bold text-slate-900"><i class="fas fa-briefcase mr-2 text-sky-500"></i>Paper Trading Portfolio</h3>
+                <p class="text-xs text-slate-400 mt-0.5">Virtual trading — no real money involved</p>
+            </div>
+            <button onclick="closePortfolioTracker()" class="text-slate-400 hover:text-slate-700"><i class="fas fa-times text-lg"></i></button>
+        </div>
+        <!-- Summary bar -->
+        <div class="px-6 py-3 bg-sky-50 border-b border-sky-100 grid grid-cols-4 gap-4">
+            <div><div class="text-xs text-slate-500">Portfolio Value</div><div class="text-sm font-bold text-slate-900" id="pfValue">—</div></div>
+            <div><div class="text-xs text-slate-500">Total Cost</div><div class="text-sm font-bold text-slate-900" id="pfCost">—</div></div>
+            <div><div class="text-xs text-slate-500">Total P&amp;L</div><div class="text-sm font-bold" id="pfPnL">—</div></div>
+            <div><div class="text-xs text-slate-500">P&amp;L %</div><div class="text-sm font-bold" id="pfPnLPct">—</div></div>
+        </div>
+        <!-- Holdings table -->
+        <div class="flex-1 overflow-y-auto">
+            <table class="w-full text-sm">
+                <thead class="sticky top-0 bg-white">
+                    <tr class="border-b border-sky-100 text-xs text-slate-500 font-semibold">
+                        <th class="px-6 py-3 text-left">Symbol</th>
+                        <th class="px-4 py-3 text-right">Qty</th>
+                        <th class="px-4 py-3 text-right">Buy Price</th>
+                        <th class="px-4 py-3 text-right">Current</th>
+                        <th class="px-4 py-3 text-right">Value</th>
+                        <th class="px-4 py-3 text-right">P&amp;L</th>
+                        <th class="px-4 py-3 text-right">Return</th>
+                        <th class="px-4 py-3 text-center">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="portfolioTableBody">
+                    <tr><td colspan="8" class="text-center py-10 text-slate-400 text-sm">No holdings yet. Use BUY NOW on any stock to add it.</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="px-6 py-3 border-t border-sky-100 flex justify-between items-center">
+            <button onclick="refreshPortfolioModal()" class="text-xs px-3 py-1.5 rounded-lg border border-sky-200 text-slate-600 hover:border-sky-400 transition"><i class="fas fa-sync-alt mr-1"></i>Refresh Prices</button>
+            <button onclick="closePortfolioTracker()" class="text-xs px-4 py-1.5 rounded-lg bg-sky-600 text-white font-semibold hover:bg-sky-700 transition">Close</button>
+        </div>
+    </div>
+</div>
+
+<!-- ── Alert Modal ── -->
+<div id="alertModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden items-center justify-center">
+    <div class="card p-6 w-full max-w-sm mx-4">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900">Set Price Alert – <span id="alertModalTicker">—</span></h3>
+            <button onclick="closeAlertModal()" class="text-slate-400 hover:text-slate-700"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="space-y-3">
+            <div>
+                <label class="text-xs font-medium text-slate-600 block mb-1">Alert Direction</label>
+                <select id="alertType" class="input-dark w-full rounded-xl px-3 py-2 text-sm">
+                    <option value="above">Price Above</option>
+                    <option value="below">Price Below</option>
+                </select>
+            </div>
+            <div>
+                <label class="text-xs font-medium text-slate-600 block mb-1">Target Price (<span id="alertCurrLabel">USD</span>)</label>
+                <input id="alertValue" type="number" min="0" step="0.01" class="input-dark w-full rounded-xl px-3 py-2 text-sm" placeholder="e.g. 400.00">
+            </div>
+            <button onclick="saveAlert()" class="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold transition">
+                <i class="fas fa-bell mr-1"></i>Create Alert
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ── Trade Modal ── -->
+<div id="tradeModal" class="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 hidden items-center justify-center">
+    <div class="card p-6 w-full max-w-sm mx-4">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900" id="tradeModalTitle">Buy Stock</h3>
+            <button onclick="closeTradeModal()" class="text-slate-400 hover:text-slate-700"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="space-y-3">
+            <div class="p-3 rounded-xl bg-sky-50 border border-sky-200 flex justify-between items-center">
+                <span class="text-sm font-semibold text-slate-700" id="tradeSymbolLabel">—</span>
+                <span class="text-sm font-bold text-sky-700" id="tradePriceLabel">—</span>
+            </div>
+            <div>
+                <label class="text-xs font-medium text-slate-600 block mb-1">Quantity</label>
+                <input id="tradeQty" type="number" min="0.01" step="0.01" value="1" class="input-dark w-full rounded-xl px-3 py-2 text-sm">
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="flex justify-between text-sm"><span class="text-slate-500">Estimated Value</span><span class="font-bold text-slate-800" id="tradeEstimated">—</span></div>
+            </div>
+            <button onclick="confirmTrade()" id="tradeConfirmBtn" class="w-full py-2.5 rounded-xl text-white text-sm font-semibold transition btn-buy">
+                Confirm
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- ── Voice Assistant ── -->
+<div id="voicePanel">
+    <!-- Expandable panel -->
+    <div id="voiceExpandPanel">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span id="voiceStatusDot" class="ready"></span>
+                <span id="voiceStatusText" class="text-xs font-semibold text-slate-600">Ready — say a command</span>
+            </div>
+            <button onclick="closeVoicePanel()" class="text-slate-400 hover:text-slate-700 text-xs"><i class="fas fa-times"></i></button>
+        </div>
+        <!-- Live transcript -->
+        <div>
+            <p class="text-xs text-slate-400 mb-1 font-medium"><i class="fas fa-waveform-lines mr-1"></i>Live transcript</p>
+            <div id="voiceTranscript">Listening…</div>
+        </div>
+        <!-- Command log -->
+        <div>
+            <p class="text-xs text-slate-400 mb-1 font-medium"><i class="fas fa-terminal mr-1"></i>Last command</p>
+            <div id="voiceCommandLog" class="text-slate-500 text-xs italic">None yet</div>
+        </div>
+        <!-- Command hints -->
+        <div class="bg-slate-50 rounded-xl p-3 text-xs text-slate-500 space-y-1">
+            <p class="font-semibold text-slate-600 mb-1.5">Voice commands:</p>
+            <p><span class="font-mono bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded">search TSLA</span> — load a stock</p>
+            <p><span class="font-mono bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded">refresh</span> — reload current stock</p>
+            <p><span class="font-mono bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded">market overview</span> — go to home</p>
+            <p><span class="font-mono bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded">go to news</span> — switch tab</p>
+            <p><span class="font-mono bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded">gainers losers</span> — see movers</p>
+        </div>
+        <button id="voiceStartBtn" onclick="toggleVoice()" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold transition flex items-center justify-center gap-2">
+            <i class="fas fa-microphone"></i> Start Listening
+        </button>
+    </div>
+    <!-- Mic FAB -->
+    <button id="micBtn" onclick="toggleVoicePanel()" title="Voice Assistant">
+        <i class="fas fa-microphone" id="micIcon"></i>
+    </button>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+let currentTicker = 'TSLA';
+let currentTimeframe = '1D';
+let currentCurrency = 'USD';
+let currentPrice = 0;
+let currentData = null;  // raw yfinance data
+let priceChartInst, volumeChartInst, rsiChartInst;
+let revenueChartInst, netIncomeChartInst, grossProfitChartInst, fcfChartInst;
+let forecastChartInst, peersChartInst;
+let watchlistIds = {};  // symbol -> id from server
+let pendingTradeType = null;
+const INR_RATE = 83.5;  // fallback conversion
+
+// ══════════════════════════════════════════
+//  CURRENCY HELPERS
+// ══════════════════════════════════════════
+function setCurrency(c, btn) {
+    currentCurrency = c;
+    document.querySelectorAll('.currency-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    if (currentData) applyPriceDisplay(currentData);
+}
+
+function fmtPrice(usdVal) {
+    if (usdVal == null || isNaN(usdVal)) return '—';
+    const isINR = currentTicker.endsWith('.NS') || currentTicker.endsWith('.BO');
+    if (isINR) {
+        // already in INR
+        return currentCurrency === 'INR'
+            ? '₹' + Number(usdVal).toLocaleString('en-IN', {maximumFractionDigits:2})
+            : '$' + (usdVal / INR_RATE).toFixed(2);
+    }
+    return currentCurrency === 'INR'
+        ? '₹' + (usdVal * INR_RATE).toLocaleString('en-IN', {maximumFractionDigits:2})
+        : '$' + Number(usdVal).toFixed(2);
+}
+
+function fmtCompact(usdVal) {
+    if (usdVal == null || isNaN(usdVal)) return '—';
+    const val = (currentCurrency === 'INR' && !currentTicker.endsWith('.NS') && !currentTicker.endsWith('.BO'))
+        ? usdVal * INR_RATE : usdVal;
+    const sym = currentCurrency === 'INR' ? '₹' : '$';
+    if (Math.abs(val) >= 1e12) return sym + (val/1e12).toFixed(2) + 'T';
+    if (Math.abs(val) >= 1e9)  return sym + (val/1e9).toFixed(2) + 'B';
+    if (Math.abs(val) >= 1e6)  return sym + (val/1e6).toFixed(2) + 'M';
+    return sym + val.toFixed(2);
+}
+
+// ══════════════════════════════════════════
+//  TAB SWITCHING
+// ══════════════════════════════════════════
+function switchTab(tabId, btn) {
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tabId).classList.add('active');
+    btn.classList.add('active');
+    if (tabId === 'financials') loadFinancials();
+    if (tabId === 'forecast')   loadForecast();
+    if (tabId === 'peers')      initPeersChart();
+    if (tabId === 'news')       loadNews();
+    if (tabId === 'keymetrics') loadKeyMetrics();
+    if (tabId === 'compare')    initCompareTab();
+}
+
+function switchTabById(tabId) {
+    const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+    if (btn) switchTab(tabId, btn);
+    document.getElementById('mainScroll').scrollTo({top:200, behavior:'smooth'});
+}
+
+function scrollToSection(id) {
+    document.getElementById(id)?.scrollIntoView({behavior:'smooth'});
+}
+
+// ══════════════════════════════════════════
+//  TIMEFRAME — scoped to price chart only
+// ══════════════════════════════════════════
+function setTimeframe(tf, btn) {
+    currentTimeframe = tf;
+    const container = document.getElementById('timeframeBtns');
+    container.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('chartLoader').classList.remove('hidden');
+    loadPriceChart(tf);
+}
+
+function setFinancialPeriod(period, btn) {
+    const container = document.getElementById('finPeriodBtns');
+    container.querySelectorAll('.time-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadFinancials(period);
+}
+
+// ══════════════════════════════════════════
+//  SEARCH — hits Flask /api/search
+// ══════════════════════════════════════════
+let searchTimer = null;
+document.getElementById('searchBox').addEventListener('input', e => {
+    const q = e.target.value.trim();
+    const ul = document.getElementById('searchResults');
+    if (!q) { ul.classList.add('hidden'); return; }
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+        try {
+            const r = await fetch('/api/search?q=' + encodeURIComponent(q));
+            const results = await r.json();
+            if (!results.length) { ul.classList.add('hidden'); return; }
+            ul.innerHTML = results.slice(0,10).map(s => `
+                <li class="px-4 py-2.5 hover:bg-sky-50 cursor-pointer flex items-center gap-3" onclick="loadStock('${s.symbol}')">
+                    <span class="text-xs font-bold text-sky-700 w-24 flex-shrink-0">${s.symbol}</span>
+                    <span class="text-sm text-slate-600">${s.name}</span>
+                    <span class="text-xs text-slate-400 ml-auto">${s.sector||''}</span>
+                </li>`).join('');
+            ul.classList.remove('hidden');
+        } catch {}
+    }, 250);
+});
+
+document.addEventListener('click', e => {
+    if (!e.target.closest('#searchBox') && !e.target.closest('#searchResults'))
+        document.getElementById('searchResults').classList.add('hidden');
+});
+
+// ══════════════════════════════════════════
+//  LOAD STOCK — calls /api/data + /api/recommend
+// ══════════════════════════════════════════
+async function loadStock(ticker) {
+    currentTicker = ticker.toUpperCase();
+    document.getElementById('searchBox').value = '';
+    document.getElementById('searchResults').classList.add('hidden');
+
+    // Spinner on refresh btn
+    const icon = document.getElementById('refreshIcon');
+    icon.classList.add('spin');
+
+    try {
+        // 1) Price data
+        const days = {'1D':2,'1W':7,'1M':30,'3M':90,'1Y':365,'5Y':1825,'MAX':3650}[currentTimeframe]||180;
+        const r = await fetch(`/api/data?ticker=${encodeURIComponent(currentTicker)}&n=${days}`);
+        const d = await r.json();
+        if (d.error) throw new Error(d.error);
+        currentData = d;
+        currentPrice = d.prices?.length ? d.prices[d.prices.length-1].close : 0;
+        applyPriceDisplay(d);
+        showStockView();   // ← reveal stock view, hide landing
+
+        // 2) Recommendation (async, don't block hero)
+        loadRecommendation();
+
+        showToast(currentTicker + ' loaded!');
+        updateWatchBtn();
+    } catch(err) {
+        showToast('Failed to load ' + currentTicker + ': ' + err.message, 'error');
+    } finally {
+        icon.classList.remove('spin');
+    }
+}
+
+function applyPriceDisplay(d) {
+    const prices = d.prices || [];
+    const info = d.info || {};
+    const currency = d.currency || 'USD';
+    const last = prices.length ? prices[prices.length-1] : null;
+    const prev = prices.length > 1 ? prices[prices.length-2] : null;
+    const price = last ? last.close : 0;
+    const chg = (last && prev) ? last.close - prev.close : 0;
+    const chgPct = prev && prev.close ? (chg / prev.close * 100) : 0;
+    const isPos = chg >= 0;
+    currentPrice = price;
+
+    // Hero
+    document.getElementById('heroName').textContent = d.name || currentTicker;
+    document.getElementById('heroTicker').textContent = currentTicker;
+    document.getElementById('heroExchange').textContent = info.exchange || currency;
+    document.getElementById('heroSector').textContent = info.sector || '—';
+    document.getElementById('heroDescription').textContent = info.longBusinessSummary || '—';
+    document.getElementById('stockLogoFallback').textContent = currentTicker[0];
+
+    // ── Company snippet (2-3 lines below name) ──
+    const fullDesc = info.longBusinessSummary || '';
+    const snippet = fullDesc.length > 220 ? fullDesc.slice(0, 217) + '…' : (fullDesc || ' ');
+    document.getElementById('heroSnippet').textContent = snippet;
+    document.getElementById('heroIndustry').textContent = info.industry || '—';
+    document.getElementById('heroEmpCount').textContent = info.fullTimeEmployees ? Number(info.fullTimeEmployees).toLocaleString() : '—';
+    document.getElementById('heroCountry').textContent = info.country || '—';
+    document.getElementById('heroPrice').textContent = fmtPrice(price);
+    document.getElementById('heroChange').textContent = (isPos?'▲':'▼') + ' ' + fmtPrice(Math.abs(chg)) + ' (' + (isPos?'+':'') + chgPct.toFixed(2) + '%)';
+    document.getElementById('heroChange').className = 'text-base font-semibold mt-1 ' + (isPos?'text-green-600':'text-red-500');
+    document.getElementById('heroUpdateTime').textContent = 'As of ' + new Date().toLocaleTimeString();
+
+    // About
+    document.getElementById('aboutText').textContent = info.longBusinessSummary || '—';
+    document.getElementById('aboutSector').textContent = info.sector || '—';
+    document.getElementById('aboutIndustry').textContent = info.industry || '—';
+    document.getElementById('aboutEmployees').textContent = info.fullTimeEmployees ? Number(info.fullTimeEmployees).toLocaleString() : '—';
+    document.getElementById('aboutExchange').textContent = info.exchange || '—';
+
+    // Quick stats
+    const dayHigh = last?.high || 0, dayLow = last?.low || 0, open = last?.open || 0;
+    document.getElementById('qs-open').textContent = fmtPrice(open);
+    document.getElementById('qs-high').textContent = fmtPrice(dayHigh);
+    document.getElementById('qs-low').textContent  = fmtPrice(dayLow);
+    document.getElementById('qs-volume').textContent = last?.volume ? _fmtVol(last.volume) : '—';
+    document.getElementById('qs-mcap').textContent = fmtCompact(info.marketCap);
+    const h52 = info['52WeekHigh'] || 0, l52 = info['52WeekLow'] || 0;
+    document.getElementById('qs-52w').textContent = fmtPrice(l52) + ' – ' + fmtPrice(h52);
+
+    // 52W bar
+    if (h52 && l52 && h52 !== l52) {
+        const pct = Math.min(100, Math.max(0, (price - l52) / (h52 - l52) * 100));
+        document.getElementById('rangeBar').style.width = pct.toFixed(1) + '%';
+    }
+    document.getElementById('range52Low').textContent  = fmtPrice(l52);
+    document.getElementById('range52High').textContent = fmtPrice(h52);
+    document.getElementById('rangeCurrentLabel').textContent = 'Current: ' + fmtPrice(price);
+
+    // Sticky
+    document.getElementById('stickyTicker').textContent = currentTicker;
+    document.getElementById('stickyName').textContent = d.name || currentTicker;
+    document.getElementById('stickyPrice').textContent = fmtPrice(price);
+    document.getElementById('stickyChange').textContent = (isPos?'+':'') + chgPct.toFixed(2) + '%';
+    document.getElementById('stickyChange').className = 'text-xs font-semibold ' + (isPos?'text-green-600':'text-red-500');
+
+    // Draw charts
+    drawPriceChart(prices);
+    drawVolumeChart(prices);
+    drawRsiChart(prices);
+    document.getElementById('chartLoader').classList.add('hidden');
+}
+
+function _fmtVol(v) {
+    if (v >= 1e9) return (v/1e9).toFixed(1)+'B';
+    if (v >= 1e6) return (v/1e6).toFixed(1)+'M';
+    if (v >= 1e3) return (v/1e3).toFixed(0)+'K';
+    return String(v);
+}
+
+// ══════════════════════════════════════════
+//  PRICE CHART — real data from /api/data
+// ══════════════════════════════════════════
+async function loadPriceChart(tf) {
+    const days = {'1D':2,'1W':7,'1M':30,'3M':90,'1Y':365,'5Y':1825,'MAX':3650}[tf]||180;
+    try {
+        const r = await fetch(`/api/data?ticker=${encodeURIComponent(currentTicker)}&n=${days}`);
+        const d = await r.json();
+        if (!d.error) { currentData = d; drawPriceChart(d.prices||[]); }
+    } catch {}
+    document.getElementById('chartLoader').classList.add('hidden');
+}
+
+function drawPriceChart(prices) {
+    redrawPriceChartWithIndicators(prices);
+}
+
+function drawVolumeChart(prices) {
+    if (!prices || !prices.length) return;
+    const labels = prices.slice(-30).map(p => p.date.slice(5));
+    const vols   = prices.slice(-30).map(p => p.volume ? p.volume/1e6 : 0);
+    const colors = vols.map(()=>Math.random()>0.4?'rgba(14,165,233,0.6)':'rgba(239,68,68,0.5)');
+    const ctx = document.getElementById('volumeChart').getContext('2d');
+    if (volumeChartInst) volumeChartInst.destroy();
+    volumeChartInst = new Chart(ctx, {
+        type:'bar', data:{ labels, datasets:[{ label:'Volume (M)', data:vols, backgroundColor:colors, borderRadius:3 }] },
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+            scales:{ x:{ticks:{color:'#94a3b8',font:{size:9},maxTicksLimit:6},grid:{display:false}},
+                y:{ticks:{color:'#94a3b8',font:{size:9},callback:v=>v+'M'},grid:{color:'rgba(14,165,233,0.07)'}} } }
+    });
+}
+
+function drawRsiChart(prices) {
+    if (!prices || prices.length < 15) return;
+    const closes = prices.map(p => p.close);
+    // compute RSI(14)
+    const rsiData = [];
+    const rsiLabels = [];
+    for (let i = 14; i < closes.length; i++) {
+        const slice = closes.slice(i-14, i+1);
+        let gains=0, losses=0;
+        for (let j=1; j<slice.length; j++) {
+            const d = slice[j]-slice[j-1];
+            if (d>0) gains+=d; else losses-=d;
+        }
+        const rs = losses===0 ? 100 : gains/losses;
+        rsiData.push(100 - (100/(1+rs)));
+        rsiLabels.push(prices[i].date.slice(5));
+    }
+    const ctx = document.getElementById('rsiChart').getContext('2d');
+    if (rsiChartInst) rsiChartInst.destroy();
+    rsiChartInst = new Chart(ctx, {
+        type:'line', data:{ labels:rsiLabels, datasets:[{ label:'RSI', data:rsiData, borderColor:'#a855f7', borderWidth:1.5, pointRadius:0, fill:false, tension:0.3 }] },
+        options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+            scales:{ x:{ticks:{color:'#94a3b8',font:{size:9},maxTicksLimit:6},grid:{display:false}},
+                y:{min:0,max:100,ticks:{color:'#94a3b8',font:{size:9}},grid:{color:'rgba(14,165,233,0.07)'}} } }
+    });
+    if (rsiData.length) document.getElementById('techRSI').textContent = rsiData[rsiData.length-1].toFixed(1);
+}
+
+// ══════════════════════════════════════════
+//  RECOMMENDATION — /api/recommend
+// ══════════════════════════════════════════
+async function loadRecommendation() {
+    try {
+        const r = await fetch('/api/recommend', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({ticker: currentTicker, horizon:14})
+        });
+        const d = await r.json();
+        if (d.error) return;
+
+        const action = d.action || '—';
+        const isB = action.includes('Buy'), isS = action.includes('Sell');
+        document.getElementById('aiActionBadge').textContent = action;
+        document.getElementById('aiActionBadge').className = 'text-3xl font-extrabold text-center py-2 ' + (isB?'text-green-600':isS?'text-red-500':'text-yellow-500');
+        document.getElementById('aiCurrentPrice').textContent = fmtPrice(d.current_price);
+        document.getElementById('aiTarget').textContent       = fmtPrice(d.target_price);
+        document.getElementById('aiReturn').textContent       = (d.predicted_return_pct>=0?'+':'') + d.predicted_return_pct?.toFixed(2) + '%';
+        document.getElementById('aiSentiment').textContent    = d.sentiment_label || '—';
+        document.getElementById('aiRsi').textContent          = d.rsi?.toFixed(1) || '—';
+        const score = Math.round(Math.abs(d.score||0) * 1.5 + 50);
+        const clampedScore = Math.min(100, score);
+        document.getElementById('aiScore').textContent  = d.score?.toFixed(1) || '—';
+        document.getElementById('aiConfPct').textContent = clampedScore + '%';
+        document.getElementById('aiConfBar').style.width = clampedScore + '%';
+
+        // MA values
+        document.getElementById('techMom').textContent  = (d.momentum_pct>=0?'+':'') + d.momentum_pct?.toFixed(2) + '%';
+        document.getElementById('techSent').textContent = d.sentiment_label || '—';
+
+        // Forecast tab data
+        const preds = d.predictions || [];
+        document.getElementById('fcTargetPrice').textContent = fmtPrice(d.target_price);
+        document.getElementById('fcUpside').textContent      = (d.predicted_return_pct>=0?'+':'') + d.predicted_return_pct?.toFixed(2) + '% Upside';
+        const high = Math.max(...preds, d.target_price||0);
+        const low  = Math.min(...preds, d.current_price||0);
+        document.getElementById('fcHigh').textContent   = fmtPrice(high);
+        document.getElementById('fcMedian').textContent = fmtPrice(d.target_price);
+        document.getElementById('fcLow').textContent    = fmtPrice(low);
+        const spread = high - low || 1;
+        document.getElementById('fcHighBar').style.width   = '90%';
+        document.getElementById('fcMedianBar').style.width = Math.round((d.target_price - low)/spread*100) + '%';
+        document.getElementById('fcLowBar').style.width    = '15%';
+
+        // Consensus
+        const total = 30;
+        const buys = isB ? Math.round(total*0.6) : isS ? Math.round(total*0.15) : Math.round(total*0.35);
+        const sells = isS ? Math.round(total*0.5) : Math.round(total*0.1);
+        const holds = total - buys - sells;
+        document.getElementById('consensusVerdict').textContent  = action;
+        document.getElementById('consensusVerdict').className    = 'text-4xl font-extrabold py-3 ' + (isB?'text-green-600':isS?'text-red-500':'text-yellow-500');
+        document.getElementById('consensusCount').textContent    = 'AI model + technical analysis';
+        document.getElementById('fcBuyCount').textContent        = buys;
+        document.getElementById('fcHoldCount').textContent       = holds;
+        document.getElementById('fcSellCount').textContent       = sells;
+        document.getElementById('fcBuyBar').style.width          = Math.round(buys/total*100)+'%';
+        document.getElementById('fcHoldBar').style.width         = Math.round(holds/total*100)+'%';
+        document.getElementById('fcSellBar').style.width         = Math.round(sells/total*100)+'%';
+        document.getElementById('consensusBuyPct').textContent   = Math.round(buys/total*100)+'%';
+        document.getElementById('consensusHoldPct').textContent  = Math.round(holds/total*100)+'%';
+        document.getElementById('consensusSellPct').textContent  = Math.round(sells/total*100)+'%';
+
+        // EPS / metrics from recommend
+        document.getElementById('epsQ0').textContent = d.stock_info?.peRatio ? d.stock_info.peRatio.toFixed(2) : '—';
+        document.getElementById('epsY0').textContent = d.stock_info?.peRatio ? d.stock_info.peRatio.toFixed(2) : '—';
+
+        // Show BUY/SELL buttons
+        showActionButtons(action);
+
+        // Forecast chart
+        drawForecastChart(preds, d.current_price);
+
+        // Store predictions for price chart overlay (Feature 4)
+        _lastPredictions = preds || [];
+        _lastBasePrice   = d.current_price || 0;
+        if (currentData?.prices) redrawPriceChartWithIndicators(currentData.prices);
+    } catch(err) {
+        console.warn('Recommendation load failed:', err);
+    }
+}
+
+function showActionButtons(action) {
+    const isB = action.includes('Buy'), isS = action.includes('Sell');
+    // Hero row buttons
+    document.getElementById('buyActionBtn').classList.toggle('hidden', !isB);
+    document.getElementById('sellActionBtn').classList.toggle('hidden', !isS);
+    // Rec panel buttons
+    document.getElementById('recBuyBtn').classList.toggle('hidden', !isB);
+    document.getElementById('recSellBtn').classList.toggle('hidden', !isS);
+    document.getElementById('recHoldBtn').classList.toggle('hidden', isB || isS);
+}
+
+// ══════════════════════════════════════════
+//  FORECAST CHART — real predictions
+// ══════════════════════════════════════════
+function drawForecastChart(preds, basePrice) {
+    if (!preds || !preds.length) return;
+    const labels = Array.from({length:preds.length}, (_,i)=>`D+${i+1}`);
+    const ctx = document.getElementById('forecastChart').getContext('2d');
+    if (forecastChartInst) forecastChartInst.destroy();
+    forecastChartInst = new Chart(ctx, {
+        data:{ labels, datasets:[
+            { type:'line', label:'Current', data:[basePrice, ...Array(preds.length-1).fill(null)], borderColor:'#0ea5e9', borderWidth:2.5, pointRadius:4, fill:false },
+            { type:'line', label:'Forecast', data:preds, borderColor:'#10b981', borderWidth:2, pointRadius:0, fill:false, borderDash:[5,3], tension:0.3 },
+        ]},
+        options:{ responsive:true, maintainAspectRatio:false,
+            plugins:{ legend:{ labels:{ color:'#64748b', font:{size:11} } } },
+            scales:{
+                x:{ticks:{color:'#94a3b8',font:{size:10}},grid:{display:false}},
+                y:{ticks:{color:'#94a3b8',font:{size:10},callback:v=>fmtPrice(v)},grid:{color:'rgba(14,165,233,0.07)'}}
+            }
+        }
+    });
+}
+
+// ══════════════════════════════════════════
+//  LOAD FORECAST  (on tab open)
+// ══════════════════════════════════════════
+function loadForecast() {
+    if (currentTicker) {
+        loadRecommendation();
+    }
+}
+
+// ══════════════════════════════════════════
+//  KEY METRICS — /api/metrics
+// ══════════════════════════════════════════
+async function loadKeyMetrics() {
+    try {
+        var url = '/api/metrics/' + encodeURIComponent(currentTicker);
+        var r = await fetch(url);
+        var d = await r.json();
+        if (d.error) {
+            throw new Error(d.error);
+        }
+        function renderGrid(id, rows) {
+            var container = document.getElementById(id);
+            container.innerHTML = '';
+            for (var i = 0; i < rows.length; i++) {
+                var k = rows[i][0];
+                var v = rows[i][1];
+                var html = '<div class="metric-card"><div class="text-xs text-slate-500">' + k + '</div><div class="text-sm font-bold text-slate-900 mt-1">' + v + '</div></div>';
+                container.innerHTML = container.innerHTML + html;
+            }
+        }
+        function pct(v) {
+            if (v != null) {
+                return (v * 100).toFixed(2) + '%';
+            }
+            return '—';
+        }
+        function num(v) {
+            if (v != null) {
+                return Number(v).toFixed(2);
+            }
+            return '—';
+        }
+        renderGrid('valuationGrid', [
+            ['P/E (TTM)', num(d.pe_ttm)],
+            ['P/B', num(d.pb)],
+            ['EPS (TTM)', d.eps_ttm != null ? fmtPrice(d.eps_ttm) : '—'],
+            ['PEG', num(d.peg)],
+            ['Beta', num(d.beta)],
+            ['Profit Margin', pct(d.profit_margin)],
+            ['Div. Yield', pct(d.dividend_yield)],
+            ['Mkt Cap', fmtCompact(d.market_cap)]
+        ]);
+        renderGrid('profitabilityGrid', [
+            ['Profit Margin', pct(d.profit_margin)],
+            ['Beta', num(d.beta)],
+            ['52W High', fmtPrice(d.high_52w)],
+            ['52W Low', fmtPrice(d.low_52w)],
+            ['EPS', d.eps_ttm != null ? fmtPrice(d.eps_ttm) : '—'],
+            ['P/E', num(d.pe_ttm)],
+            ['P/B', num(d.pb)],
+            ['PEG', num(d.peg)]
+        ]);
+        renderGrid('growthGrid', [
+            ['Sector', d.sector || '—'],
+            ['Industry', d.industry || '—'],
+            ['Currency', d.currency || '—'],
+            ['Exchange', d.exchange || '—'],
+            ['Mkt Cap', fmtCompact(d.market_cap)],
+            ['Div. Yield', pct(d.dividend_yield)]
+        ]);
+        renderGrid('priceStatsGrid', [
+            ['52W High', fmtPrice(d.high_52w)],
+            ['52W Low', fmtPrice(d.low_52w)],
+            ['EPS (TTM)', d.eps_ttm != null ? fmtPrice(d.eps_ttm) : '—'],
+            ['Beta', num(d.beta)],
+            ['P/E', num(d.pe_ttm)],
+            ['P/B', num(d.pb)],
+            ['PEG', num(d.peg)],
+            ['Profit Margin', pct(d.profit_margin)]
+        ]);
+    } catch(err) {
+        console.warn('Key metrics failed:', err);
+    }
+}
+
+// ══════════════════════════════════════════
+//  PEERS  (static list matching sector)
+// ══════════════════════════════════════════
+function initPeersChart() {
+    const peers = getPeers(currentTicker);
+    document.getElementById('peersSectorLabel').textContent = peers[0]?.sector || '—';
+    document.getElementById('peersTableBody').innerHTML = peers.map(p => `
+        <tr class="peer-row cursor-pointer ${p.s===currentTicker?'bg-sky-50/50 font-semibold':''}" onclick="loadStock('${p.s}')">
+            <td class="px-6 py-3"><div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-sky-100 flex items-center justify-center text-sky-700 font-bold text-xs">${p.s[0]}</span>
+                <div><div class="font-semibold text-slate-800 text-sm">${p.s}${p.s===currentTicker?' <span class="text-xs bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded-md">Selected</span>':''}</div><div class="text-xs text-slate-400">${p.n}</div></div>
+            </div></td>
+            <td class="px-4 py-3 text-right font-medium text-slate-800">${fmtPrice(p.price)}</td>
+            <td class="px-4 py-3 text-right font-semibold ${p.chg>=0?'text-green-600':'text-red-500'}">${p.chg>=0?'+':''}${p.chg}%</td>
+            <td class="px-4 py-3 text-right text-slate-600">${p.mcap}</td>
+            <td class="px-4 py-3 text-right text-slate-600">${p.pe}</td>
+            <td class="px-4 py-3 text-right text-slate-600">${p.eps}</td>
+            <td class="px-4 py-3 text-right text-slate-600">${p.rev}</td>
+            <td class="px-4 py-3 text-right"><span class="px-2 py-0.5 rounded-md text-xs font-semibold ${p.rating==='Buy'?'bg-green-100 text-green-700':p.rating==='Sell'?'bg-red-100 text-red-700':'bg-yellow-100 text-yellow-700'}">${p.rating}</span></td>
+        </tr>`).join('');
+
+    if (peersChartInst) peersChartInst.destroy();
+    const ctx = document.getElementById('peersChart').getContext('2d');
+    const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const makeData = (base) => labels.map(()=>base + (Math.random()-0.4)*20);
+    peersChartInst = new Chart(ctx, {
+        type:'line',
+        data:{ labels, datasets: peers.slice(0,4).map((p,i) => ({
+            label:p.s, data:makeData([30,-20,10,-5][i]||0),
+            borderColor:['#0ea5e9','#f59e0b','#10b981','#a855f7'][i],
+            borderWidth:2, pointRadius:0, fill:false, tension:0.4
+        }))},
+        options:{ responsive:true, maintainAspectRatio:false,
+            plugins:{ legend:{ labels:{ color:'#64748b', font:{size:11} } } },
+            scales:{ x:{ticks:{color:'#94a3b8',font:{size:10}},grid:{display:false}},
+                y:{ticks:{color:'#94a3b8',font:{size:10},callback:v=>v+'%'},grid:{color:'rgba(14,165,233,0.07)'}} } }
+    });
+}
+
+function getPeers(ticker) {
+    const t = ticker.toUpperCase();
+    const defaults = [
+        { s:'TSLA', n:'Tesla Inc', price:390.78, chg:2.39, mcap:'$1.25T', pe:72.4, eps:5.30, rev:'$25.7B', rating:'Buy', sector:'EV Sector' },
+        { s:'RIVN', n:'Rivian',    price:12.50,  chg:-1.20, mcap:'$11.8B', pe:'—', eps:'-3.50', rev:'$1.7B', rating:'Hold', sector:'EV Sector' },
+        { s:'NIO',  n:'NIO Inc',   price:4.20,   chg:1.50, mcap:'$8.6B', pe:'—', eps:'-2.10', rev:'$8.4B', rating:'Hold', sector:'EV Sector' },
+        { s:'GM',   n:'GM',        price:48.20,  chg:0.50, mcap:'$54.6B', pe:5.8, eps:8.31, rev:'$187B', rating:'Buy', sector:'EV Sector' },
+    ];
+    if (t.endsWith('.NS') || t.endsWith('.BO')) {
+        return [
+            { s:'RELIANCE.NS', n:'Reliance Industries', price:2944, chg:0.6, mcap:'₹20T', pe:24.2, eps:121, rev:'₹9.7T', rating:'Buy', sector:'India Large Cap' },
+            { s:'TCS.NS',      n:'TCS',                 price:3870, chg:1.1, mcap:'₹14T', pe:28.4, eps:136, rev:'₹2.3T', rating:'Buy', sector:'India Large Cap' },
+            { s:'INFY.NS',     n:'Infosys',             price:1420, chg:-0.3, mcap:'₹6T', pe:22.1, eps:64,  rev:'₹1.5T', rating:'Hold', sector:'India Large Cap' },
+            { s:'HDFCBANK.NS', n:'HDFC Bank',           price:1920, chg:0.4, mcap:'₹14T', pe:18.2, eps:105, rev:'₹3.4T', rating:'Buy', sector:'India Large Cap' },
+        ];
+    }
+    if (['AAPL','MSFT','NVDA','GOOGL','META','AMZN'].includes(t)) {
+        return [
+            { s:'AAPL',  n:'Apple Inc',     price:189.30, chg:1.22, mcap:'$2.9T', pe:30.2, eps:6.43, rev:'$383B', rating:'Buy', sector:'Technology' },
+            { s:'MSFT',  n:'Microsoft',     price:415.50, chg:0.91, mcap:'$3.1T', pe:37.1, eps:11.45,rev:'$212B', rating:'Buy', sector:'Technology' },
+            { s:'NVDA',  n:'NVIDIA',        price:875.20, chg:3.11, mcap:'$2.2T', pe:68.1, eps:12.96,rev:'$60B',  rating:'Buy', sector:'Technology' },
+            { s:'GOOGL', n:'Alphabet',      price:175.30, chg:2.00, mcap:'$2.2T', pe:25.8, eps:6.80, rev:'$307B', rating:'Buy', sector:'Technology' },
+        ];
+    }
+    return defaults;
+}
+
+// ══════════════════════════════════════════
+//  FINANCIALS — /api/financials
+// ══════════════════════════════════════════
+let finDataCache = null;
+async function loadFinancials(period) {
+    if (!period) {
+        period = 'quarterly';
+    }
+    try {
+        if (!finDataCache) {
+            var url = '/api/financials/' + encodeURIComponent(currentTicker);
+            var r = await fetch(url);
+            finDataCache = await r.json();
+        }
+        var d = finDataCache;
+        if (d.error || !d.periods || !d.periods.length) {
+            document.getElementById('financialsNote').textContent = d.note || 'Financials not available for this stock.';
+            return;
+        }
+        document.getElementById('financialsNote').textContent = '';
+        var periods = d.periods.slice(0, 4);
+        var rev = (d.revenue || []).slice(0, 4);
+        var ni = (d.net_income || []).slice(0, 4);
+        for (var i = 0; i < periods.length; i++) {
+            var el = document.getElementById('finCol' + (i + 1));
+            if (el) {
+                el.textContent = periods[i];
+            }
+        }
+
+        function drawBar(id, labels, data, color, inst) {
+            var ctx = document.getElementById(id);
+            if (ctx) {
+                ctx = ctx.getContext('2d');
+            }
+            if (!ctx) {
+                return inst;
+            }
+            if (inst) {
+                inst.destroy();
+            }
+            return new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: color + '55',
+                        borderColor: color,
+                        borderWidth: 1,
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                color: '#94a3b8',
+                                font: {
+                                    size: 10
+                                }
+                            },
+                            grid: {
+                                display: false
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                color: '#94a3b8',
+                                font: {
+                                    size: 10
+                                },
+                                callback: function(v) {
+                                    return fmtCompact(v);
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(14,165,233,0.07)'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+        revenueChartInst = drawBar('revenueChart', periods, rev, '#0ea5e9', revenueChartInst);
+        netIncomeChartInst = drawBar('netIncomeChart', periods, ni, '#10b981', netIncomeChartInst);
+        var grossProfit = [];
+        for (var i = 0; i < rev.length; i++) {
+            if (rev[i] && ni[i]) {
+                grossProfit.push(rev[i] - ni[i]);
+            } else {
+                grossProfit.push(null);
+            }
+        }
+        container.innerHTML = 'Data Loaded';
+
+        var tableHtml = '';
+        var rows = [['Revenue', rev], ['Net Income', ni]];
+        for (var k = 0; k < rows.length; k++) {
+            var label = rows[k][0];
+            var vals = rows[k][1];
+            tableHtml = tableHtml + '<tr class="peer-row text-sm">';
+            tableHtml = tableHtml + '<td class="px-4 py-2.5 font-medium text-slate-700">' + label + '</td>';
+            for (var m = 0; m < vals.length; m++) {
+                var v = vals[m];
+                var cellClass = 'px-4 py-2.5 text-right text-slate-600';
+                if (m === vals.length - 1) {
+                    cellClass = cellClass + ' font-semibold text-slate-800';
+                }
+                tableHtml = tableHtml + '<td class="' + cellClass + '">' + fmtCompact(v) + '</td>';
+            }
+            tableHtml = tableHtml + '</tr>';
+        }
+        document.getElementById('financialsTableBody').innerHTML = tableHtml;
+    } catch(err) {
+        document.getElementById('financialsNote').textContent = 'Failed to load financials.';
+    }
+}
+
+// ══════════════════════════════════════════
+//  NEWS — /api/news
+// ══════════════════════════════════════════
+async function loadNews() {
+    document.getElementById('newsList').innerHTML = `<div class="text-slate-400 text-sm text-center py-8"><i class="fas fa-circle-notch fa-spin mr-2"></i>Loading news…</div>`;
+    try {
+        const r = await fetch(`/api/news/${encodeURIComponent(currentTicker)}`);
+        const d = await r.json();
+        if (d.error) throw new Error(d.error);
+        const news = d.news || [];
+        if (!news.length) { document.getElementById('newsList').innerHTML = '<div class="text-slate-400 text-sm text-center py-8">No news found.</div>'; return; }
+
+        document.getElementById('newsList').innerHTML = news.map(n => {
+            const tag = n.impact_tag || 'Neutral';
+            const tagClass = tag==='Bullish'?'bg-green-100 text-green-700':tag==='Bearish'?'bg-red-100 text-red-600':'bg-slate-100 text-slate-600';
+            const time = n.publishedAt ? new Date(n.publishedAt).toLocaleDateString() : '';
+            return `<div class="card card-hover p-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-semibold text-sky-700">${n.source||'—'}</span>
+                            <span class="text-xs text-slate-400">${time}</span>
+                            <span class="px-1.5 py-0.5 rounded text-xs font-medium ${tagClass}">${tag}</span>
+                        </div>
+                        <h4 class="text-sm font-semibold text-slate-800 mb-1">${n.title}</h4>
+                    </div>
+                    ${n.url?`<a href="${n.url}" target="_blank" rel="noopener"><i class="fas fa-external-link-alt text-slate-300 text-xs flex-shrink-0 mt-1"></i></a>`:''}
+                </div>
+            </div>`;
+        }).join('');
+
+        // Sentiment bars
+        const score = d.sentiment_score || 0;
+        const pos = Math.round(Math.max(0, score) * 100);
+        const neg = Math.round(Math.max(0, -score) * 100);
+        const neu = 100 - pos - neg;
+        document.getElementById('newsSentPos').textContent = pos + '%';
+        document.getElementById('newsSentNeu').textContent = neu + '%';
+        document.getElementById('newsSentNeg').textContent = neg + '%';
+        document.getElementById('newsSentPosBar').style.width = pos + '%';
+        document.getElementById('newsSentNeuBar').style.width = neu + '%';
+        document.getElementById('newsSentNegBar').style.width = neg + '%';
+        document.getElementById('newsSentScore').textContent = d.sentiment_label || '—';
+    } catch(err) {
+        document.getElementById('newsList').innerHTML = `<div class="text-red-400 text-sm text-center py-8">Failed to load news: ${err.message}</div>`;
+    }
+}
+
+// ══════════════════════════════════════════
+//  INSIGHTS — /api/insights
+// ══════════════════════════════════════════
+async function loadInsights() {
+    const list = document.getElementById('insightsList');
+    list.innerHTML = '<li class="text-slate-400 text-xs"><i class="fas fa-circle-notch fa-spin mr-1"></i>Loading insights…</li>';
+    try {
+        const r = await fetch(`/api/insights/${encodeURIComponent(currentTicker)}`);
+        const d = await r.json();
+        if (d.error) throw new Error(d.error);
+        const colors = ['text-green-500','text-yellow-500','text-sky-500','text-purple-500','text-orange-500','text-red-500'];
+        list.innerHTML = (d.insights||[]).map((txt,i) =>
+            `<li class="flex gap-2"><span class="${colors[i%colors.length]} mt-0.5 text-xs">●</span><span class="text-sm text-slate-600">${txt}</span></li>`
+        ).join('');
+        showToast('Insights updated!');
+    } catch(err) {
+        list.innerHTML = '<li class="text-red-400 text-xs">Failed to load insights.</li>';
+    }
+}
+
+// ══════════════════════════════════════════
+//  WATCHLIST — /api/watchlist
+// ══════════════════════════════════════════
+async function loadWatchlistState() {
+    try {
+        const r = await fetch('/api/watchlist');
+        const items = await r.json();
+        watchlistIds = {};
+        items.forEach(w => { watchlistIds[w.symbol] = w.id; });
+        renderSidebarWatchlist(items);
+        updateWatchBtn();
+    } catch {}
+}
+
+function renderSidebarWatchlist(items) {
+    const el = document.getElementById('sidebarWatchlist');
+    if (!items.length) { el.innerHTML = '<p class="text-slate-400 text-center py-2">Empty</p>'; return; }
+    el.innerHTML = items.map(w => `
+        <div class="flex items-center justify-between px-1 py-1 hover:bg-sky-50 rounded-lg cursor-pointer" onclick="loadStock('${w.symbol}')">
+            <span class="font-semibold text-sky-700">${w.symbol}</span>
+            <button onclick="removeFromWatchlistById(${w.id},'${w.symbol}',event)" class="text-slate-400 hover:text-red-500 text-xs ml-1"><i class="fas fa-times"></i></button>
+        </div>`).join('');
+}
+
+async function toggleWatchlist() {
+    const btn = document.getElementById('watchBtn');
+    if (watchlistIds[currentTicker]) {
+        // remove
+        try {
+            await fetch(`/api/watchlist/${watchlistIds[currentTicker]}`, {method:'DELETE'});
+            delete watchlistIds[currentTicker];
+            updateWatchBtn();
+            loadWatchlistState();
+            showToast(currentTicker + ' removed from watchlist');
+        } catch { showToast('Failed to remove', 'error'); }
+    } else {
+        // add
+        try {
+            const r = await fetch('/api/watchlist', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({symbol:currentTicker})});
+            const d = await r.json();
+            if (r.ok) { watchlistIds[currentTicker] = d.id; updateWatchBtn(); loadWatchlistState(); showToast(currentTicker + ' added to watchlist!'); }
+            else showToast(d.error || 'Already in watchlist', 'error');
+        } catch { showToast('Failed to add', 'error'); }
+    }
+}
+
+async function removeFromWatchlistById(id, symbol, evt) {
+    evt.stopPropagation();
+    await fetch(`/api/watchlist/${id}`, {method:'DELETE'});
+    delete watchlistIds[symbol];
+    loadWatchlistState();
+    updateWatchBtn();
+    showToast(symbol + ' removed');
+}
+
+function updateWatchBtn() {
+    const btn = document.getElementById('watchBtn');
+    if (!btn) return;
+    const inList = !!watchlistIds[currentTicker];
+    btn.innerHTML = inList
+        ? '<i class="fas fa-star text-yellow-500 text-xs"></i> In Watchlist'
+        : '<i class="fas fa-star text-yellow-400 text-xs"></i> Add to Watchlist';
+    btn.className = 'flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold transition ' +
+        (inList ? 'border-yellow-300 bg-yellow-50 text-yellow-700 hover:bg-yellow-100'
+                : 'border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100');
+}
+
+function openWatchlistPanel() {
+    document.getElementById('watchlistPanel').classList.toggle('hidden');
+    loadWatchlistState();
+}
+
+// ══════════════════════════════════════════
+//  ALERT MODAL
+// ══════════════════════════════════════════
+function openAlertModal() {
+    document.getElementById('alertModalTicker').textContent = currentTicker;
+    document.getElementById('alertCurrLabel').textContent = currentCurrency;
+    document.getElementById('alertModal').classList.remove('hidden');
+    document.getElementById('alertModal').classList.add('flex');
+}
+function closeAlertModal() {
+    document.getElementById('alertModal').classList.add('hidden');
+    document.getElementById('alertModal').classList.remove('flex');
+}
+
+async function saveAlert() {
+    const direction = document.getElementById('alertType').value;
+    let val = parseFloat(document.getElementById('alertValue').value);
+    if (!val || val <= 0) { showToast('Enter a valid price', 'error'); return; }
+    // convert INR → USD if needed for server
+    const isINR = currentTicker.endsWith('.NS') || currentTicker.endsWith('.BO');
+    if (!isINR && currentCurrency === 'INR') val = val / INR_RATE;
+    try {
+        const r = await fetch('/api/alerts', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({symbol: currentTicker, direction, target_price: val})
+        });
+        const d = await r.json();
+        if (r.ok) { showToast('Alert set for ' + currentTicker + '!'); closeAlertModal(); }
+        else showToast(d.error || 'Failed to set alert', 'error');
+    } catch { showToast('Failed to set alert', 'error'); }
+}
+
+// ══════════════════════════════════════════
+//  TRADE MODAL (BUY / SELL)
+// ══════════════════════════════════════════
+function executeTrade(type) {
+    pendingTradeType = type;
+    const isBuy = type === 'buy';
+    document.getElementById('tradeModalTitle').textContent = (isBuy ? 'Buy' : type==='sell' ? 'Sell' : 'Hold') + ' – ' + currentTicker;
+    document.getElementById('tradeSymbolLabel').textContent = currentTicker;
+    document.getElementById('tradePriceLabel').textContent = fmtPrice(currentPrice);
+    const qty = parseFloat(document.getElementById('tradeQty').value)||1;
+    document.getElementById('tradeEstimated').textContent = fmtPrice(currentPrice * qty);
+    const confirmBtn = document.getElementById('tradeConfirmBtn');
+    confirmBtn.className = 'w-full py-2.5 rounded-xl text-white text-sm font-semibold transition ' + (isBuy?'btn-buy':'btn-sell');
+    confirmBtn.textContent = isBuy ? '✓ Confirm Buy' : '✓ Confirm Sell';
+    document.getElementById('tradeModal').classList.remove('hidden');
+    document.getElementById('tradeModal').classList.add('flex');
+}
+
+document.getElementById('tradeQty').addEventListener('input', () => {
+    const qty = parseFloat(document.getElementById('tradeQty').value)||1;
+    document.getElementById('tradeEstimated').textContent = fmtPrice(currentPrice * qty);
+});
+
+function closeTradeModal() {
+    document.getElementById('tradeModal').classList.add('hidden');
+    document.getElementById('tradeModal').classList.remove('flex');
+}
+
+async function confirmTrade() {
+    const qty = parseFloat(document.getElementById('tradeQty').value)||1;
+    if (pendingTradeType === 'buy') {
+        try {
+            // convert price to USD for portfolio storage
+            const isINR = currentTicker.endsWith('.NS') || currentTicker.endsWith('.BO');
+            const buyPrice = (isINR && currentCurrency==='USD') ? currentPrice * INR_RATE : currentPrice;
+            const r = await fetch('/api/portfolio', {
+                method:'POST', headers:{'Content-Type':'application/json'},
+                body: JSON.stringify({symbol:currentTicker, buy_price:buyPrice, quantity:qty})
+            });
+            const d = await r.json();
+            if (r.ok) { showToast('Bought ' + qty + ' × ' + currentTicker + ' at ' + fmtPrice(currentPrice)); }
+            else showToast(d.error || 'Trade failed', 'error');
+        } catch { showToast('Trade failed', 'error'); }
+        // Also add to local paper portfolio tracker (Feature 1)
+        addPaperHolding(currentTicker, currentPrice, qty);
+        showToast('Position added to Paper Portfolio ✓');
+    } else {
+        showToast('Sell order noted for ' + currentTicker + ' (paper trade)');
+    }
+    closeTradeModal();
+}
+
+// ══════════════════════════════════════════
+//  SHARE
+// ══════════════════════════════════════════
+function shareStock() {
+    const text = `${currentTicker} – ${fmtPrice(currentPrice)} | SmartInvest`;
+    if (navigator.share) { navigator.share({title:text, url:window.location.href}); }
+    else { navigator.clipboard.writeText(text); showToast('Copied to clipboard!'); }
+}
+
+// ══════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════
+function showToast(msg, type='success') {
+    const t = document.createElement('div');
+    t.className = `fixed bottom-6 right-6 z-[100] px-4 py-3 rounded-xl shadow-xl text-sm font-medium text-white transition-all ${type==='success'?'bg-sky-600':'bg-red-600'}`;
+    t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 3000);
+}
+
+// ══════════════════════════════════════════
+//  STICKY HEADER
+// ══════════════════════════════════════════
+document.getElementById('mainScroll').addEventListener('scroll', function() {
+    const heroBottom = document.getElementById('stockHero').getBoundingClientRect().bottom;
+    document.getElementById('stockStickyHeader').style.display = heroBottom < 60 ? 'flex' : 'none';
+});
+
+// ══════════════════════════════════════════
+//  LANDING STATE
+// ══════════════════════════════════════════
+function showLandingState() {
+    document.getElementById('landingState').classList.remove('hidden');
+    document.getElementById('stockView').classList.remove('visible');
+    document.getElementById('stockView').style.display = 'none';
+    loadGainersLosers();
+    loadDailySummary();
+}
+
+function showStockView() {
+    document.getElementById('landingState').classList.add('hidden');
+    document.getElementById('stockView').style.display = 'block';
+}
+
+// ── Gainers & Losers ──────────────────────
+const MOCK_GAINERS = [
+    { s:'NVDA',  n:'NVIDIA Corp',       p:915.20, c:5.32 },
+    { s:'ARM',   n:'ARM Holdings',      p:142.80, c:4.17 },
+    { s:'META',  n:'Meta Platforms',    p:512.40, c:3.88 },
+    { s:'SMCI',  n:'Super Micro Comp',  p:87.50,  c:3.61 },
+    { s:'MRVL',  n:'Marvell Technology',p:76.30,  c:2.95 },
+];
+const MOCK_LOSERS = [
+    { s:'TSLA',  n:'Tesla Inc',         p:173.80, c:-4.21 },
+    { s:'MRNA',  n:'Moderna Inc',       p:109.50, c:-3.14 },
+    { s:'NFLX',  n:'Netflix Inc',       p:620.10, c:-2.88 },
+    { s:'AMD',   n:'Advanced Micro Dev',p:153.20, c:-2.40 },
+    { s:'PYPL',  n:'PayPal Holdings',   p:62.40,  c:-1.97 },
+];
+
+async function loadGainersLosers() {
+    // Try live endpoint first, fallback to mock
+    let gainers = MOCK_GAINERS, losers = MOCK_LOSERS;
+    try {
+        const r = await fetch('/api/market/movers');
+        if (r.ok) {
+            const d = await r.json();
+            if (d.gainers?.length) gainers = d.gainers;
+            if (d.losers?.length)  losers  = d.losers;
+        }
+    } catch {}
+
+    const moverRow = (m, isGain) => `
+        <div class="mover-card flex items-center gap-3" onclick="loadStock('${m.s}')">
+            <div class="w-8 h-8 rounded-xl ${isGain?'bg-green-100':'bg-red-50'} flex items-center justify-center font-extrabold text-xs ${isGain?'text-green-700':'text-red-600'} flex-shrink-0">${m.s[0]}</div>
+            <div class="flex-1 min-w-0">
+                <div class="text-xs font-bold text-slate-900 truncate">${m.s}</div>
+                <div class="text-xs text-slate-400 truncate">${m.n}</div>
+            </div>
+            <div class="text-right flex-shrink-0">
+                <div class="text-xs font-bold text-slate-800">${currentCurrency==='INR'&&!m.s.endsWith('.NS')&&!m.s.endsWith('.BO')?'₹'+(m.p*INR_RATE).toFixed(0):'$'+m.p.toFixed(2)}</div>
+                <div class="text-xs font-bold ${isGain?'text-green-600':'text-red-500'}">${isGain?'+':''}${m.c.toFixed(2)}%</div>
+            </div>
+        </div>`;
+
+    document.getElementById('gainersList').innerHTML = gainers.slice(0,5).map(m=>moverRow(m,true)).join('');
+    document.getElementById('losersList').innerHTML  = losers.slice(0,5).map(m=>moverRow(m,false)).join('');
+    document.getElementById('glUpdatedTime').textContent = 'Updated ' + new Date().toLocaleTimeString();
+}
+
+// ── Daily Market Summary ──────────────────
+const SUMMARIES = [
+    { mood:'bullish', icon:'📈', title:'Markets Rally on Strong Tech Earnings', body:'US equity markets advanced broadly today as technology giants beat Q4 estimates. The S&P 500 and Nasdaq both closed higher, driven by AI-related semiconductor stocks. Inflation data came in slightly cooler than expected, boosting rate-cut hopes.' },
+    { mood:'bearish', icon:'📉', title:'Risk-Off Sentiment Grips Wall Street', body:'Equities sold off amid renewed concerns over sticky inflation and hawkish Fed commentary. The 10-year Treasury yield climbed back above 4.5%, pressuring growth stocks. Defensive sectors like utilities and consumer staples outperformed.' },
+    { mood:'neutral', icon:'📊', title:'Mixed Session as Investors Await Fed Minutes', body:'Markets traded in a narrow range ahead of the Federal Reserve meeting minutes release. Energy stocks rose on supply constraints while tech dipped modestly. Analysts flag upcoming earnings season as the next key catalyst.' },
+];
+
+function loadDailySummary() {
+    const s = SUMMARIES[new Date().getDay() % SUMMARIES.length];
+    const moodClass = s.mood==='bullish'?'bull-badge':s.mood==='bearish'?'bear-badge':'neut-badge';
+    const indices = [
+        { n:'S&P 500', v:'5,823', c:'+0.64%', up:true },
+        { n:'Nasdaq',  v:'18,415',c:'+1.02%', up:true },
+        { n:'Nifty 50',v:'23,812',c:'-0.21%', up:false },
+        { n:'Gold',    v:'$2,341',c:'+0.38%', up:true  },
+    ];
+    document.getElementById('dailySummary').innerHTML = `
+        <div class="flex items-center gap-2 flex-wrap">
+            <span class="summary-badge ${moodClass}">${s.mood.toUpperCase()}</span>
+            <span class="text-xs font-semibold text-slate-700">${s.icon} ${s.title}</span>
+        </div>
+        <p class="text-xs text-slate-500 leading-relaxed">${s.body}</p>
+        <div class="grid grid-cols-2 gap-2">
+            ${indices.map(i=>`
+                <div class="bg-slate-50 rounded-xl px-3 py-2">
+                    <div class="text-xs text-slate-400">${i.n}</div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-800">${i.v}</span>
+                        <span class="text-xs font-bold ${i.up?'text-green-600':'text-red-500'}">${i.c}</span>
+                    </div>
+                </div>`).join('')}
+        </div>`;
+}
+
+// Auto-refresh every 5 minutes
+setInterval(() => {
+    if (!document.getElementById('landingState').classList.contains('hidden')) {
+        loadGainersLosers();
+        loadDailySummary();
+    }
+}, 300000);
+
+// ══════════════════════════════════════════
+//  VOICE ASSISTANT  (Web Speech API)
+// ══════════════════════════════════════════
+let voiceRecognition = null;
+let voiceActive = false;
+let voiceRetryCount = 0;
+const MAX_RETRIES = 3;
+let voicePanelOpen = false;
+
+function toggleVoicePanel() {
+    voicePanelOpen = !voicePanelOpen;
+    const panel = document.getElementById('voiceExpandPanel');
+    panel.classList.toggle('open', voicePanelOpen);
+}
+
+function closeVoicePanel() {
+    voicePanelOpen = false;
+    document.getElementById('voiceExpandPanel').classList.remove('open');
+    if (voiceActive) stopVoice();
+}
+
+function setVoiceStatus(status, text) {
+    const dot  = document.getElementById('voiceStatusDot');
+    const txt  = document.getElementById('voiceStatusText');
+    const btn  = document.getElementById('micBtn');
+    const icon = document.getElementById('micIcon');
+    dot.className = status;
+    txt.textContent = text;
+    btn.className = status === 'listening' ? 'listening' : status === 'processing' ? 'processing' : '';
+    icon.className = voiceActive ? 'fas fa-stop' : 'fas fa-microphone';
+    document.getElementById('voiceStartBtn').innerHTML = voiceActive
+        ? '<i class="fas fa-stop mr-1"></i> Stop Listening'
+        : '<i class="fas fa-microphone mr-1"></i> Start Listening';
+}
+
+function speak(text) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.rate = 1.05;
+    utt.pitch = 1;
+    utt.volume = 0.9;
+    window.speechSynthesis.speak(utt);
+}
+
+function processVoiceCommand(transcript) {
+    const cmd = transcript.toLowerCase().trim();
+    document.getElementById('voiceCommandLog').textContent = '▶ "' + transcript + '"';
+    setVoiceStatus('processing', 'Processing command…');
+
+    // SEARCH command
+    const searchMatch = cmd.match(/(?:search|look up|find|show me)\s+([a-z0-9.\-]+)/i);
+    if (searchMatch) {
+        const sym = searchMatch[1].toUpperCase();
+        speak('Loading ' + sym);
+        setTimeout(() => { loadStock(sym); setVoiceStatus('ready', 'Ready — say a command'); }, 400);
+        return;
+    }
+
+    // REFRESH
+    if (cmd.includes('refresh') || cmd.includes('reload') || cmd.includes('update')) {
+        speak('Refreshing ' + currentTicker);
+        loadStock(currentTicker);
+        setVoiceStatus('ready', 'Ready — say a command');
+        return;
+    }
+
+    // MARKET OVERVIEW / HOME
+    if (cmd.includes('market overview') || cmd.includes('home') || cmd.includes('dashboard')) {
+        speak('Going to market overview');
+        showLandingState();
+        setVoiceStatus('ready', 'Ready — say a command');
+        return;
+    }
+
+    // GAINERS / LOSERS
+    if (cmd.includes('gainers') || cmd.includes('losers') || cmd.includes('movers')) {
+        speak('Showing top gainers and losers');
+        showLandingState();
+        document.getElementById('gainersList')?.scrollIntoView({behavior:'smooth'});
+        setVoiceStatus('ready', 'Ready — say a command');
+        return;
+    }
+
+    // GO TO TAB
+    const tabMap = { overview:['overview','summary'], keymetrics:['metrics','key metrics'], forecast:['forecast','prediction'], peers:['peers','comparison'], financials:['financials','financial'], news:['news'] };
+    for (const [tab, keywords] of Object.entries(tabMap)) {
+        if (keywords.some(kw => cmd.includes(kw))) {
+            speak('Opening ' + tab);
+            switchTabById(tab);
+            showStockView();
+            setVoiceStatus('ready', 'Ready — say a command');
+            return;
+        }
+    }
+
+    // Watchlist
+    if (cmd.includes('watchlist')) {
+        speak('Opening watchlist');
+        openWatchlistPanel();
+        setVoiceStatus('ready', 'Ready — say a command');
+        return;
+    }
+
+    // Unrecognised
+    speak('Sorry, I didn\'t catch that. Try saying search, refresh, or market overview.');
+    setVoiceStatus('ready', 'Command not recognised');
+    showToast('Voice: unrecognised — "' + transcript + '"', 'error');
+}
+
+function initVoiceRecognition() {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec) {
+        showToast('Speech recognition not supported in this browser', 'error');
+        return null;
+    }
+    const rec = new SpeechRec();
+    rec.continuous = false;
+    rec.interimResults = true;
+    rec.lang = 'en-US';
+    rec.maxAlternatives = 1;
+
+    rec.onstart = () => {
+        voiceActive = true;
+        voiceRetryCount = 0;
+        document.getElementById('voiceTranscript').textContent = 'Listening…';
+        setVoiceStatus('listening', 'Listening… speak now');
+    };
+
+    rec.onresult = e => {
+        let interim = '', final = '';
+        for (const res of e.results) {
+            if (res.isFinal) final += res[0].transcript;
+            else interim += res[0].transcript;
+        }
+        document.getElementById('voiceTranscript').textContent = final || interim || '…';
+        if (final) processVoiceCommand(final);
+    };
+
+    rec.onerror = e => {
+        console.warn('Speech error:', e.error);
+        if (e.error === 'no-speech' && voiceRetryCount < MAX_RETRIES) {
+            voiceRetryCount++;
+            setVoiceStatus('listening', `No speech (retry ${voiceRetryCount}/${MAX_RETRIES})…`);
+            rec.start();
+        } else {
+            voiceActive = false;
+            setVoiceStatus('ready', e.error === 'not-allowed' ? '❌ Mic permission denied' : 'Error: ' + e.error);
+            if (e.error === 'not-allowed') speak('Microphone access was denied. Please enable it in your browser settings.');
+        }
+    };
+
+    rec.onend = () => {
+        if (voiceActive) {
+            voiceActive = false;
+            setVoiceStatus('ready', 'Ready — say a command');
+        }
+    };
+
+    return rec;
+}
+
+function toggleVoice() {
+    if (voiceActive) {
+        stopVoice();
+    } else {
+        startVoice();
+    }
+}
+
+function startVoice() {
+    voiceRecognition = initVoiceRecognition();
+    if (!voiceRecognition) return;
+    voiceRetryCount = 0;
+    voiceRecognition.start();
+    if (!voicePanelOpen) toggleVoicePanel();
+}
+
+function stopVoice() {
+    if (voiceRecognition) {
+        voiceActive = false;
+        voiceRecognition.stop();
+        voiceRecognition = null;
+    }
+    setVoiceStatus('ready', 'Ready — say a command');
+}
+
+// ══════════════════════════════════════════
+//  FEATURE 1: PORTFOLIO TRACKER (Paper Trading)
+// ══════════════════════════════════════════
+let paperPortfolio = JSON.parse(localStorage.getItem('paperPortfolio') || '[]');
+// Store mock current prices for P&L calc
+const mockCurrentPrices = {
+    AAPL:189.30,MSFT:415.50,NVDA:875.20,TSLA:173.80,GOOGL:175.30,META:512.40,
+    AMZN:185.40,AMD:153.20,NFLX:620.10,PYPL:62.40,ARM:142.80,SMCI:87.50,
+    'RELIANCE.NS':2944,'TCS.NS':3870,'INFY.NS':1420
+};
+
+function openPortfolioTracker() {
+    refreshPortfolioModal();
+    document.getElementById('portfolioModal').classList.remove('hidden');
+    document.getElementById('portfolioModal').classList.add('open');
+}
+
+function closePortfolioTracker() {
+    document.getElementById('portfolioModal').classList.remove('open');
+    document.getElementById('portfolioModal').classList.add('hidden');
+}
+
+function refreshPortfolioModal() {
+    paperPortfolio = JSON.parse(localStorage.getItem('paperPortfolio') || '[]');
+    const tbody = document.getElementById('portfolioTableBody');
+    if (!paperPortfolio.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="text-center py-10 text-slate-400 text-sm">No holdings yet. Use BUY NOW on any stock to add it.</td></tr>';
+        ['pfValue','pfCost','pfPnL','pfPnLPct'].forEach(id => document.getElementById(id).textContent = '—');
+        return;
+    }
+    let totalValue = 0, totalCost = 0;
+    const rows = paperPortfolio.map((h, idx) => {
+        const curPrice = mockCurrentPrices[h.symbol] || h.buyPrice;
+        const value    = curPrice * h.quantity;
+        const cost     = h.buyPrice * h.quantity;
+        const pnl      = value - cost;
+        const pnlPct   = cost ? (pnl / cost * 100) : 0;
+        totalValue += value;
+        totalCost  += cost;
+        return `<tr class="portfolio-row">
+            <td class="px-6 py-3"><div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-lg bg-sky-100 flex items-center justify-center text-sky-700 font-bold text-xs">${h.symbol[0]}</span>
+                <span class="font-semibold text-slate-800">${h.symbol}</span>
+            </div></td>
+            <td class="px-4 py-3 text-right text-slate-700">${h.quantity}</td>
+            <td class="px-4 py-3 text-right text-slate-600">${fmtPrice(h.buyPrice)}</td>
+            <td class="px-4 py-3 text-right font-medium text-slate-800">${fmtPrice(curPrice)}</td>
+            <td class="px-4 py-3 text-right font-semibold text-slate-900">${fmtPrice(value)}</td>
+            <td class="px-4 py-3 text-right ${pnl>=0?'pnl-pos':'pnl-neg'}">${pnl>=0?'+':''}${fmtPrice(pnl)}</td>
+            <td class="px-4 py-3 text-right ${pnlPct>=0?'pnl-pos':'pnl-neg'}">${pnlPct>=0?'+':''}${pnlPct.toFixed(2)}%</td>
+            <td class="px-4 py-3 text-center"><button onclick="removePaperHolding(${idx})" class="text-xs px-2 py-1 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 transition">Close</button></td>
+        </tr>`;
+    });
+    tbody.innerHTML = rows.join('');
+    const totalPnL = totalValue - totalCost;
+    const totalPct = totalCost ? (totalPnL / totalCost * 100) : 0;
+    document.getElementById('pfValue').textContent = fmtPrice(totalValue);
+    document.getElementById('pfCost').textContent  = fmtPrice(totalCost);
+    document.getElementById('pfPnL').textContent   = (totalPnL>=0?'+':'') + fmtPrice(totalPnL);
+    document.getElementById('pfPnL').className     = 'text-sm font-bold ' + (totalPnL>=0?'pnl-pos':'pnl-neg');
+    document.getElementById('pfPnLPct').textContent = (totalPct>=0?'+':'') + totalPct.toFixed(2) + '%';
+    document.getElementById('pfPnLPct').className  = 'text-sm font-bold ' + (totalPct>=0?'pnl-pos':'pnl-neg');
+}
+
+function addPaperHolding(symbol, buyPrice, quantity) {
+    const existing = paperPortfolio.find(h => h.symbol === symbol);
+    if (existing) {
+        // average down / up
+        const totalQty = existing.quantity + quantity;
+        existing.buyPrice = (existing.buyPrice * existing.quantity + buyPrice * quantity) / totalQty;
+        existing.quantity = totalQty;
+    } else {
+        paperPortfolio.push({ symbol, buyPrice, quantity, date: new Date().toISOString() });
+    }
+    localStorage.setItem('paperPortfolio', JSON.stringify(paperPortfolio));
+}
+
+function removePaperHolding(idx) {
+    paperPortfolio.splice(idx, 1);
+    localStorage.setItem('paperPortfolio', JSON.stringify(paperPortfolio));
+    refreshPortfolioModal();
+    showToast('Position closed');
+}
+
+// ══════════════════════════════════════════
+//  FEATURE 2: COMPARISON TOOL
+// ══════════════════════════════════════════
+let compareChartInst = null;
+
+function initCompareTab() {
+    // Pre-fill Stock A with current ticker
+    document.getElementById('compareTickerA').value = currentTicker || 'AAPL';
+    document.getElementById('compareTickerB').value = currentTicker === 'MSFT' ? 'AAPL' : 'MSFT';
+}
+
+async function runComparison() {
+    const tickerA = document.getElementById('compareTickerA').value.trim().toUpperCase();
+    const tickerB = document.getElementById('compareTickerB').value.trim().toUpperCase();
+    const days    = parseInt(document.getElementById('comparePeriod').value) || 90;
+    if (!tickerA || !tickerB) { showToast('Enter both stock symbols', 'error'); return; }
+    if (tickerA === tickerB)  { showToast('Choose two different symbols', 'error'); return; }
+
+    document.getElementById('compareLoader').classList.remove('hidden');
+    document.getElementById('compareStatsCard').style.display = 'none';
+
+    try {
+        const [rA, rB] = await Promise.all([
+            fetch(`/api/data?ticker=${encodeURIComponent(tickerA)}&n=${days}`).then(r=>r.json()),
+            fetch(`/api/data?ticker=${encodeURIComponent(tickerB)}&n=${days}`).then(r=>r.json())
+        ]);
+        if (rA.error || rB.error) throw new Error(rA.error || rB.error);
+
+        const pricesA = rA.prices || [];
+        const pricesB = rB.prices || [];
+        if (!pricesA.length || !pricesB.length) throw new Error('No price data');
+
+        // Normalize to % return from start
+        const baseA = pricesA[0].close;
+        const baseB = pricesB[0].close;
+        const retA  = pricesA.map(p => +((p.close - baseA) / baseA * 100).toFixed(2));
+        const retB  = pricesB.map(p => +((p.close - baseB) / baseB * 100).toFixed(2));
+        const labels = pricesA.map(p => p.date.slice(5));
+
+        const ctx = document.getElementById('compareChart').getContext('2d');
+        if (compareChartInst) compareChartInst.destroy();
+        compareChartInst = new Chart(ctx, {
+            data: { labels, datasets: [
+                { type:'line', label: tickerA, data: retA, borderColor:'#0ea5e9', borderWidth:2.5, pointRadius:0, fill:false, tension:0.3 },
+                { type:'line', label: tickerB, data: retB, borderColor:'#f59e0b', borderWidth:2.5, pointRadius:0, fill:false, tension:0.3, borderDash:[4,3] }
+            ]},
+            options: {
+                responsive:true, maintainAspectRatio:false,
+                plugins:{ legend:{ labels:{ color:'#64748b', font:{size:11} } },
+                    tooltip:{ mode:'index', intersect:false, callbacks:{ label: c => c.dataset.label + ': ' + c.raw + '%' } }
+                },
+                scales:{
+                    x:{ ticks:{ color:'#94a3b8', maxTicksLimit:8, font:{size:10} }, grid:{display:false} },
+                    y:{ ticks:{ color:'#94a3b8', font:{size:10}, callback: v => v + '%' }, grid:{ color:'rgba(14,165,233,0.07)' } }
+                }
+            }
+        });
+
+        // Legend
+        document.getElementById('compareLegend').innerHTML = `
+            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-sky-500 inline-block rounded"></span>${tickerA}: <b>${retA[retA.length-1]>=0?'+':''}${retA[retA.length-1]}%</b></span>
+            <span class="flex items-center gap-1"><span class="w-3 h-1 bg-amber-400 inline-block rounded"></span>${tickerB}: <b>${retB[retB.length-1]>=0?'+':''}${retB[retB.length-1]}%</b></span>`;
+
+        // Stats table
+        const lastA = pricesA[pricesA.length-1], lastB = pricesB[pricesB.length-1];
+        const infoA = rA.info || {}, infoB = rB.info || {};
+        document.getElementById('compareColA').textContent = tickerA;
+        document.getElementById('compareColB').textContent = tickerB;
+        const metrics = [
+            ['Current Price', fmtPrice(lastA.close), fmtPrice(lastB.close)],
+            ['Total Return', (retA[retA.length-1]>=0?'+':'')+retA[retA.length-1]+'%', (retB[retB.length-1]>=0?'+':'')+retB[retB.length-1]+'%'],
+            ['Market Cap', fmtCompact(infoA.marketCap), fmtCompact(infoB.marketCap)],
+            ['P/E Ratio', infoA.trailingPE?.toFixed(2)||'—', infoB.trailingPE?.toFixed(2)||'—'],
+            ['52W High', fmtPrice(infoA['52WeekHigh']), fmtPrice(infoB['52WeekHigh'])],
+            ['52W Low',  fmtPrice(infoA['52WeekLow']),  fmtPrice(infoB['52WeekLow'])],
+            ['Sector', infoA.sector||'—', infoB.sector||'—'],
+        ];
+        document.getElementById('compareStatsBody').innerHTML = metrics.map(([k,a,b]) =>
+            `<tr class="peer-row text-sm"><td class="px-4 py-2.5 text-slate-500">${k}</td>
+             <td class="px-4 py-2.5 text-right font-semibold text-slate-800">${a}</td>
+             <td class="px-4 py-2.5 text-right font-semibold text-amber-700">${b}</td></tr>`
+        ).join('');
+        document.getElementById('compareStatsCard').style.display = 'block';
+
+    } catch(err) {
+        showToast('Comparison failed: ' + err.message, 'error');
+    } finally {
+        document.getElementById('compareLoader').classList.add('hidden');
+    }
+}
+
+// ══════════════════════════════════════════
+//  FEATURE 3: TECHNICAL INDICATOR TOGGLES
+// ══════════════════════════════════════════
+const indicatorState = { ma20:true, bb:false, macd:false, fib:false, pred:true };
+
+function toggleIndicator(name) {
+    indicatorState[name] = !indicatorState[name];
+    const el = document.getElementById('toggle-' + name);
+    el.classList.toggle('on', indicatorState[name]);
+    // Redraw price chart with updated indicators
+    if (currentData?.prices) redrawPriceChartWithIndicators(currentData.prices);
+}
+
+// ══════════════════════════════════════════
+//  FEATURE 4: PRICE PREDICTION DOTTED LINE on price chart
+// ══════════════════════════════════════════
+let _lastPredictions = [];
+let _lastBasePrice   = 0;
+
+function redrawPriceChartWithIndicators(prices) {
+    if (!prices || !prices.length) return;
+    const labels = prices.map(p => p.date);
+    const closes = prices.map(p => p.close);
+    const datasets = [];
+
+    // Base price line
+    datasets.push({ type:'line', label:'Price', data:closes, borderColor:'#0ea5e9', backgroundColor:'rgba(14,165,233,0.08)', borderWidth:2, pointRadius:0, fill:true, tension:0.3 });
+
+    // MA20
+    if (indicatorState.ma20) {
+        const ma20 = closes.map((_, i) => i < 19 ? null : closes.slice(i-19, i+1).reduce((a,b)=>a+b,0)/20);
+        datasets.push({ type:'line', label:'MA20', data:ma20, borderColor:'#f59e0b', borderWidth:1.5, pointRadius:0, fill:false, tension:0.3, borderDash:[4,3] });
+    }
+    document.getElementById('legendMA20').style.display = indicatorState.ma20 ? '' : 'none';
+
+    // Bollinger Bands (20,2)
+    if (indicatorState.bb) {
+        const bbUpper = [], bbLower = [], bbMid = [];
+        closes.forEach((_, i) => {
+            if (i < 19) { bbUpper.push(null); bbLower.push(null); bbMid.push(null); return; }
+            const sl = closes.slice(i-19, i+1);
+            const mean = sl.reduce((a,b)=>a+b,0)/20;
+            const std  = Math.sqrt(sl.reduce((a,b)=>a+(b-mean)**2,0)/20);
+            bbMid.push(mean); bbUpper.push(mean+2*std); bbLower.push(mean-2*std);
+        });
+        datasets.push({ type:'line', label:'BB Upper', data:bbUpper, borderColor:'rgba(168,85,247,0.6)', borderWidth:1, pointRadius:0, fill:false, tension:0.3 });
+        datasets.push({ type:'line', label:'BB Lower', data:bbLower, borderColor:'rgba(168,85,247,0.6)', borderWidth:1, pointRadius:0, fill:'+1', backgroundColor:'rgba(168,85,247,0.05)', tension:0.3 });
+    }
+
+    // Fibonacci retracements (horizontal lines approximated as datasets)
+    if (indicatorState.fib) {
+        const high = Math.max(...closes), low = Math.min(...closes);
+        const fibLevels = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
+        const colors = ['#ef4444','#f97316','#f59e0b','#22c55e','#0ea5e9','#8b5cf6','#64748b'];
+        fibLevels.forEach((fl, fi) => {
+            const lvl = high - (high - low) * fl;
+            datasets.push({ type:'line', label:'Fib ' + (fl*100).toFixed(1) + '%', data:closes.map(()=>lvl), borderColor:colors[fi], borderWidth:1, pointRadius:0, fill:false, borderDash:[2,4] });
+        });
+    }
+
+    // 7-day forecast dotted line (Feature 4)
+    if (indicatorState.pred && _lastPredictions.length) {
+        const predSlice = _lastPredictions.slice(0, 7);
+        const forecastLabels = predSlice.map((_, i) => 'D+' + (i + 1));
+        const combined = [...closes, ...predSlice];
+        const predPad  = [...closes.map(()=>null), ...(predSlice.length ? [closes[closes.length-1], ...predSlice.slice(1)] : [])];
+        datasets.push({ type:'line', label:'Forecast', data:predPad, borderColor:'#f97316', borderWidth:2, pointRadius:0, fill:false, borderDash:[6,4], tension:0.4 });
+    }
+    document.getElementById('legendPred').style.display = indicatorState.pred ? '' : 'none';
+
+    const ctx = document.getElementById('priceChart').getContext('2d');
+    if (priceChartInst) priceChartInst.destroy();
+    priceChartInst = new Chart(ctx, {
+        data: { labels, datasets },
+        options: {
+            responsive:true, maintainAspectRatio:false,
+            plugins:{ legend:{display:false}, tooltip:{ mode:'index', intersect:false,
+                callbacks:{ label: c => c.dataset.label + ': ' + fmtPrice(c.raw||0) }
+            }},
+            scales:{
+                x:{ ticks:{ color:'#94a3b8', maxTicksLimit:8, font:{size:10} }, grid:{display:false} },
+                y:{ ticks:{ color:'#94a3b8', font:{size:10}, callback: v => fmtPrice(v) }, grid:{ color:'rgba(14,165,233,0.07)' } }
+            },
+            interaction:{ mode:'index', intersect:false }
+        }
+    });
+    document.getElementById('chartUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    const last20 = closes.slice(-20), last50 = closes.slice(-50);
+    if (last20.length) document.getElementById('techMA20').textContent = fmtPrice(last20.reduce((a,b)=>a+b,0)/last20.length);
+    if (last50.length) document.getElementById('techMA50').textContent = fmtPrice(last50.reduce((a,b)=>a+b,0)/last50.length);
+}
+
+// ══════════════════════════════════════════
+//  FEATURE 6: PDF REPORT DOWNLOAD
+// ══════════════════════════════════════════
+async function downloadPDFReport() {
+    if (!currentTicker || !currentData) { showToast('Load a stock first', 'error'); return; }
+    const prog = document.getElementById('pdfProgress');
+    prog.classList.remove('hidden');
+    prog.classList.add('show');
+
+    try {
+        await new Promise(r => setTimeout(r, 100)); // let DOM update
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+        const d    = currentData;
+        const info = d.info || {};
+        const prices = d.prices || [];
+        const last = prices.length ? prices[prices.length-1] : {};
+        const prev = prices.length > 1 ? prices[prices.length-2] : {};
+        const chg  = last.close && prev.close ? last.close - prev.close : 0;
+        const chgPct = prev.close ? (chg / prev.close * 100) : 0;
+
+        // ── Header ──
+        doc.setFillColor(14, 165, 233);
+        doc.rect(0, 0, 210, 28, 'F');
+        doc.setTextColor(255, 255, 255);
+        doc.setFontSize(18); doc.setFont('helvetica','bold');
+        doc.text('SmartInvest — Analysis Report', 14, 11);
+        doc.setFontSize(10); doc.setFont('helvetica','normal');
+        doc.text(currentTicker + ' | ' + (d.name || '') + '  |  ' + new Date().toLocaleDateString(), 14, 19);
+        doc.text('Generated: ' + new Date().toLocaleString(), 14, 25);
+
+        doc.setTextColor(15, 23, 42);
+
+        // ── Section: Price Summary ──
+        let y = 36;
+        doc.setFillColor(240, 249, 255);
+        doc.roundedRect(10, y, 190, 36, 3, 3, 'F');
+        doc.setFontSize(12); doc.setFont('helvetica','bold');
+        doc.text('Price Summary', 14, y+7);
+        doc.setFontSize(10); doc.setFont('helvetica','normal');
+        const priceLine = [
+            ['Current Price', fmtPrice(last.close || 0)],
+            ['Day Change', (chg >= 0 ? '+' : '') + fmtPrice(Math.abs(chg)) + ' (' + chgPct.toFixed(2) + '%)'],
+            ['Open', fmtPrice(last.open || 0)],
+            ['Day High', fmtPrice(last.high || 0)],
+            ['Day Low', fmtPrice(last.low || 0)],
+        ];
+        priceLine.forEach(([k, v], i) => {
+            const col = i < 3 ? 14 : 110;
+            const row = i < 3 ? y + 14 + (i * 7) : y + 14 + ((i - 3) * 7);
+            doc.setFont('helvetica','bold');  doc.text(k + ':', col, row);
+            doc.setFont('helvetica','normal'); doc.text(v, col + 35, row);
+        });
+        y += 42;
+
+        // ── Section: Company Info ──
+        doc.setFontSize(12); doc.setFont('helvetica','bold');
+        doc.text('Company Information', 14, y);
+        y += 5;
+        doc.setFillColor(248, 250, 252);
+        doc.roundedRect(10, y, 190, 32, 3, 3, 'F');
+        y += 6;
+        const companyRows = [
+            ['Sector', info.sector || '—', 'Industry', info.industry || '—'],
+            ['Exchange', info.exchange || '—', 'Country', info.country || '—'],
+            ['Employees', info.fullTimeEmployees ? Number(info.fullTimeEmployees).toLocaleString() : '—', 'Market Cap', fmtCompact(info.marketCap)],
+        ];
+        doc.setFontSize(9);
+        companyRows.forEach(([k1, v1, k2, v2]) => {
+            doc.setFont('helvetica','bold');  doc.text(k1 + ':', 14, y); doc.text(k2 + ':', 110, y);
+            doc.setFont('helvetica','normal'); doc.text(v1, 42, y); doc.text(v2, 130, y);
+            y += 7;
+        });
+        y += 6;
+
+        // ── Section: Key Metrics ──
+        doc.setFontSize(12); doc.setFont('helvetica','bold');
+        doc.text('Key Metrics', 14, y); y += 4;
+        doc.autoTable({
+            startY: y,
+            head: [['Metric', 'Value', 'Metric', 'Value']],
+            body: [
+                ['P/E Ratio', info.trailingPE?.toFixed(2)||'—', 'P/B Ratio', info.priceToBook?.toFixed(2)||'—'],
+                ['52W High', fmtPrice(info['52WeekHigh']), '52W Low', fmtPrice(info['52WeekLow'])],
+                ['Beta', info.beta?.toFixed(2)||'—', 'EPS (TTM)', info.trailingEps?.toFixed(2)||'—'],
+                ['Div Yield', info.dividendYield ? (info.dividendYield*100).toFixed(2)+'%' : '—', 'Profit Margin', info.profitMargins ? (info.profitMargins*100).toFixed(2)+'%' : '—'],
+            ],
+            styles: { fontSize:9, cellPadding:3 },
+            headStyles: { fillColor:[14,165,233], textColor:255, fontStyle:'bold' },
+            alternateRowStyles: { fillColor:[240,249,255] },
+            theme: 'striped'
+        });
+        y = doc.lastAutoTable.finalY + 8;
+
+        // ── Section: AI Recommendation ──
+        const action = document.getElementById('aiActionBadge')?.textContent || '—';
+        const target = document.getElementById('aiTarget')?.textContent || '—';
+        const ret    = document.getElementById('aiReturn')?.textContent || '—';
+        const conf   = document.getElementById('aiConfPct')?.textContent || '—';
+        doc.setFontSize(12); doc.setFont('helvetica','bold');
+        doc.text('AI Recommendation', 14, y); y += 4;
+        doc.autoTable({
+            startY: y,
+            head: [['Action', 'Target Price', 'Potential Return', 'Confidence']],
+            body: [[action, target, ret, conf]],
+            styles: { fontSize:10, cellPadding:4, halign:'center', fontStyle:'bold' },
+            headStyles: { fillColor:[16,185,129], textColor:255, fontStyle:'bold' },
+            theme: 'striped'
+        });
+        y = doc.lastAutoTable.finalY + 8;
+
+        // ── Section: Recent Price Data ──
+        if (prices.length) {
+            const recent = prices.slice(-7).reverse();
+            doc.setFontSize(12); doc.setFont('helvetica','bold');
+            doc.text('Recent Price Data (Last 7 Days)', 14, y); y += 4;
+            doc.autoTable({
+                startY: y,
+                head: [['Date','Open','High','Low','Close','Volume']],
+                body: recent.map(p => [
+                    p.date, fmtPrice(p.open), fmtPrice(p.high), fmtPrice(p.low), fmtPrice(p.close),
+                    p.volume ? (p.volume/1e6).toFixed(2)+'M' : '—'
+                ]),
+                styles: { fontSize:8, cellPadding:2.5 },
+                headStyles: { fillColor:[15,23,42], textColor:255, fontStyle:'bold' },
+                alternateRowStyles: { fillColor:[248,250,252] },
+                theme: 'striped'
+            });
+            y = doc.lastAutoTable.finalY + 8;
+        }
+
+        // ── Footer ──
+        const pageH = doc.internal.pageSize.height;
+        doc.setFillColor(14,165,233);
+        doc.rect(0, pageH-12, 210, 12, 'F');
+        doc.setTextColor(255,255,255); doc.setFontSize(8); doc.setFont('helvetica','normal');
+        doc.text('SmartInvest AI Dashboard  |  For educational purposes only. Not financial advice.', 14, pageH-4);
+        doc.text('Page 1', 185, pageH-4);
+
+        doc.save(`SmartInvest_${currentTicker}_${new Date().toISOString().slice(0,10)}.pdf`);
+        showToast('PDF report downloaded!');
+    } catch(err) {
+        console.error(err);
+        showToast('PDF generation failed: ' + err.message, 'error');
+    } finally {
+        prog.classList.remove('show');
+        prog.classList.add('hidden');
+    }
+}
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+    loadWatchlistState();
+    showLandingState();   // ← show empty state instead of auto-loading TSLA
+});
+</script>
+</body>
+</html>

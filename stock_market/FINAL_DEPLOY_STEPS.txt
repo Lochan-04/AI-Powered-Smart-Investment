@@ -1,0 +1,57 @@
+FINAL YEAR PROJECT DEPLOYMENT - RENDER PLATFORM
+
+STEP 1: UPLOAD TO GITHUB
+1. Go to https://github.com and sign in to your account
+2. Click the "+" icon in the top-right corner and select "New repository"
+3. Name your repository (e.g., "stock-market-dashboard")
+4. Make it Public (for free deployment) or Private (requires paid Render plan)
+5. Click "Create repository"
+6. In your local project folder (stock_market), open a terminal/command prompt
+7. Run these commands:
+   git init
+   git add .
+   git commit -m "Initial commit for final year project"
+   git branch -M main
+   git remote add origin https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git
+   git push -u origin main
+8. Replace YOUR_USERNAME and YOUR_REPO_NAME with your actual GitHub details
+
+STEP 2: CONNECT TO RENDER
+1. Go to https://dashboard.render.com and sign up/sign in
+2. Click "New +" in the top-right corner and select "Web Service"
+3. Click "Connect GitHub" and authorize Render to access your repositories
+4. Select your stock-market-dashboard repository from the list
+5. Render will automatically detect it as a Python application
+6. Click "Connect" to proceed
+
+STEP 3: CONFIGURE AND DEPLOY
+1. In the "Name" field, enter a name for your service (e.g., "stock-dashboard")
+2. In the "Build & Deploy" section:
+   - Build Command: pip install -r requirements.txt
+   - Start Command: gunicorn app:app
+3. Scroll down to "Advanced" -> "Environment Variables"
+4. Add these environment variables:
+   - SECRET_KEY: Generate a random key (use: python -c "import secrets; print(secrets.token_hex(32))")
+   - DATABASE_URL: sqlite:////home/render/project/smartinvest.db
+   - FLASK_ENV: production
+5. Click "Create Web Service"
+6. Wait for the deployment to complete (2-3 minutes)
+7. Once deployed, click the provided URL to access your live stock dashboard
+
+IMPORTANT NOTES:
+- The first deployment will take 2-3 minutes as Render installs all dependencies
+- TensorFlow installation may take longer due to its size
+- If deployment fails, check the "Logs" tab in Render for error messages
+- The database will be created automatically on first run
+- Your app will be accessible at: https://your-service-name.onrender.com
+
+FILES NEEDED FOR DEPLOYMENT:
+- app.py
+- models.py
+- requirements.txt
+- Procfile
+- routes/ folder (with __init__.py, auth.py, main.py)
+- templates/ folder (with dashboard.html)
+- lstm_model.h5
+
+All these files should be in your GitHub repository before deploying.
